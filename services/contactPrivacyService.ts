@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from './databaseService.js';
+import { PersonalDataAuditLogService } from './auditLogService.js';
 
 const CONTACT_PLACEHOLDER = '[Kontakt anonymisiert]';
 
@@ -296,6 +297,11 @@ export function anonymizeContactReferences(db: DatabaseAdapter, contactId: strin
     );
     reindexNote(db, noteId);
     touchedNotes.add(noteId);
+    const caseId = db.prepare<{ case_id: string }>('SELECT case_id FROM case_notes WHERE id = ?').get(noteId)?.case_id;
+    new PersonalDataAuditLogService(db).append({
+      action: 'update', subjectType: 'case_note', subjectId: noteId, caseId,
+      purpose: 'Fallnotiz nach Kontaktlöschung pseudonymisiert',
+    });
   }
 
   const result = db.prepare("UPDATE contact_text_references SET anonymized_at = ?, updated_at = ? WHERE contact_id = ? AND anonymized_at IS NULL").run(timestamp, timestamp, contactId) as { changes?: number } | undefined;

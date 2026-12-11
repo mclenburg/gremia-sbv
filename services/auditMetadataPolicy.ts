@@ -4,6 +4,7 @@ export const AUDIT_CORE_METADATA_FIELDS = [
   'action',
   'purpose',
   'timestamp',
+  'contentSha256',
 ] as const;
 
 const COMPLIANCE_INCIDENT_METADATA_FIELDS = [

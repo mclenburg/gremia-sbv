@@ -9,6 +9,7 @@ import { VACATION_V5_CASE_ROW_FIELDS } from './vacationV5CaseRowPolicy.js';
 import { caseHandoverBaselineHash } from './caseHandoverBaselineHash.js';
 import { PersonalDataAuditLogService } from './auditLogService.js';
 import { auditCaseHandoverImported } from './auditEventBuilders.js';
+import { supportsContentFingerprint } from './auditContentFingerprint.js';
 import { storeImportedCaseDocument } from './caseHandoverImportedDocumentStore.js';
 import { insertVacationV5ReturnOfficeItem } from './vacationV5ReturnOfficeImport.js';
 import { PrivacyReviewService } from './privacyReviewService.js';
@@ -341,6 +342,14 @@ export function importConfirmedVacationV5Return(database: DatabaseAdapter, paylo
         .run(randomUUID(), importId, item.kind, item.localId, item.ref, timestamp, item.baselineSha256);
     }
     database.prepare("UPDATE case_handover_exports SET status = 'taken_over' WHERE id = ?").run(preview.exportId);
+    for (const item of accepted.filter((entry) => supportsContentFingerprint(entry.kind))) {
+      const caseId = item.kind === 'case' ? item.localId
+        : database.prepare<{ case_id: string }>(`SELECT case_id FROM ${rowConfiguration(item.kind).table} WHERE id = ?`).get(item.localId)?.case_id;
+      new PersonalDataAuditLogService(database).append({
+        action: 'import', subjectType: item.kind, subjectId: item.localId, caseId,
+        purpose: 'Vertretungsrückgabe in Datensatz übernommen',
+      });
+    }
     new TransferRecipientProfileService(database).recordAuthenticatedPackageCapabilities(payload.origin, payload.capabilities);
     new PersonalDataAuditLogService(database).append(auditCaseHandoverImported({
       packageId: payload.packageId, caseCount: affectedCaseIds.size, mode: 'return_delta', result: 'success',

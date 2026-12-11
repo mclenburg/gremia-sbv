@@ -17,9 +17,14 @@ beforeEach(async () => {
       id TEXT PRIMARY KEY,
       case_id TEXT NOT NULL,
       title TEXT,
+      note_date TEXT,
+      note_type TEXT,
       participants TEXT,
       content TEXT,
       next_steps TEXT,
+      contains_health_data INTEGER NOT NULL DEFAULT 0,
+      confidential_level TEXT,
+      created_at TEXT,
       updated_at TEXT NOT NULL
     );
     CREATE VIRTUAL TABLE case_notes_fts USING fts5(
@@ -77,6 +82,9 @@ describe('ContactService – atomare Kontaktlöschung', () => {
     expect(db.prepare<{ participants: string }>('SELECT participants FROM case_notes WHERE id = ?').get('note-1')?.participants).toBe('[Kontakt anonymisiert]');
     expect(db.prepare<{ count: number }>('SELECT COUNT(*) AS count FROM contact_text_references WHERE contact_id = ?').get('contact-1')?.count).toBe(0);
     expect(new PersonalDataAuditLogService(db).listForSubject('contact', 'contact-1').map((entry) => entry.action)).toEqual(['delete']);
+    const [noteEvent] = new PersonalDataAuditLogService(db).listForSubject('case_note', 'note-1');
+    expect(noteEvent).toMatchObject({ action: 'update', caseId: 'case-1', purpose: 'Fallnotiz nach Kontaktlöschung pseudonymisiert' });
+    expect(JSON.parse(noteEvent.metadataJson).contentSha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('rollt bereits erfolgte Anonymisierung vollständig zurück, wenn das Kontakt-DELETE scheitert', async () => {
@@ -98,5 +106,6 @@ describe('ContactService – atomare Kontaktlöschung', () => {
     expect(db.prepare<{ count: number }>('SELECT COUNT(*) AS count FROM contact_text_references WHERE contact_id = ?').get('contact-1')?.count).toBe(1);
     expect(db.prepare<{ participants: string }>('SELECT participants FROM case_notes_fts WHERE id = ?').get('note-1')?.participants).toBe('Erika Muster');
     expect(new PersonalDataAuditLogService(db).listForSubject('contact', 'contact-1')).toEqual([]);
+    expect(new PersonalDataAuditLogService(db).listForSubject('case_note', 'note-1')).toEqual([]);
   });
 });

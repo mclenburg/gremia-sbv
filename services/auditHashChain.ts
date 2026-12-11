@@ -93,6 +93,7 @@ export function sanitizeAuditActor(actor: string): string {
 }
 
 const AUDIT_SAFE_METADATA_TEXT_PATTERN = /^[\p{Letter}\p{Number}:_.\/ -]{1,180}$/u;
+const AUDIT_CONTENT_SHA256_PATTERN = /^[0-9a-f]{64}$/;
 const AUDIT_CORRELATION_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function normalizeAllowedAuditMetadataValue(value: unknown, key: string): string | number | boolean | null {
@@ -103,6 +104,8 @@ function normalizeAllowedAuditMetadataValue(value: unknown, key: string): string
     // UUID segments can contain long digit sequences without identifying a person.
     // Keep this exception restricted to the allowlisted technical correlation field.
     if (key === 'correlationId' && AUDIT_CORRELATION_UUID_PATTERN.test(text)) return text;
+    // Inhalts-Fingerabdrücke sind reine SHA-256-Hexwerte und werden nur in dieser Form übernommen.
+    if (key === 'contentSha256') return AUDIT_CONTENT_SHA256_PATTERN.test(text) ? text : null;
     if (DIRECT_IDENTIFIER_PATTERNS.some((pattern) => pattern.test(text))) return null;
     return AUDIT_SAFE_METADATA_TEXT_PATTERN.test(text) ? text : null;
   }

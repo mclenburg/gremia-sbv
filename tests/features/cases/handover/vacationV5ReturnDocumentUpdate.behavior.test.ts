@@ -7,6 +7,8 @@ import type { DatabaseAdapter } from '../../../../services/databaseService';
 import { TransferInstanceIdentityService } from '../../../../services/transferInstanceIdentityService';
 import { TransferRecipientProfileService } from '../../../../services/transferRecipientProfileService';
 import { formatTransferRecipientToken } from '../../../../services/transferInstanceIdentityPolicy';
+import { PersonalDataAuditLogService } from '../../../../services/auditLogService';
+import { computeContentFingerprint } from '../../../../services/auditContentFingerprint';
 import { DocumentContainerService } from '../../../../services/documentContainerService';
 import { VacationV5FileService } from '../../../../services/vacationV5FileService';
 import { VacationV5ReturnFileService } from '../../../../services/vacationV5ReturnFileService';
@@ -100,6 +102,10 @@ describe('Format-5-Dokumentänderung', () => {
         .toMatchObject({ acceptedCount: 1 });
       const document = origin.raw.prepare('SELECT * FROM case_documents WHERE id = ?').get('source-document') as Record<string, string>;
       expect(document.display_title).toBe('Überarbeitet');
+      const [documentEvent] = new PersonalDataAuditLogService(origin.adapter).listForSubject('case_document', 'source-document');
+      expect(documentEvent).toMatchObject({ action: 'import', purpose: 'Vertretungsrückgabe in Datensatz übernommen' });
+      expect(JSON.parse(documentEvent.metadataJson).contentSha256)
+        .toBe(computeContentFingerprint(origin.adapter, 'case_document', 'source-document'));
       expect(document.storage_path).not.toBe(originalStored.storageReference);
       expect(fs.existsSync(originalStored.storagePath)).toBe(false);
       expect(await new DocumentContainerService().readEncryptedContainer({ storageRoot: originDirectory,

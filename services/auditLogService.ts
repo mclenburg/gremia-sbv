@@ -16,6 +16,11 @@ import {
   type AuditChainIssue,
   type AuditChainRowInput
 } from './auditHashChain.js';
+import {
+  AUDIT_CONTENT_FINGERPRINT_FIELD,
+  AUDIT_CONTENT_WRITE_ACTIONS,
+  computeContentFingerprint
+} from './auditContentFingerprint.js';
 import { ensurePersonalDataAuditRuntimeSchema } from './runtimeSchemaCompatibility.js';
 
 /** SQLite row at the persistence boundary. Values remain scalar and must be
@@ -110,7 +115,7 @@ export class PersonalDataAuditLogService {
     }
     const previousHash = previous?.entry_hash ?? PERSONAL_DATA_AUDIT_GENESIS_HASH;
     const occurredAt = nowIso();
-    const metadataJson = normalizeAuditMetadata(input.metadata, input.subjectType);
+    const metadataJson = normalizeAuditMetadata(this.withContentFingerprint(input), input.subjectType);
     const id = randomUUID();
     const actor = sanitizeAuditActor(input.actor ?? this.actor);
     const purpose = sanitizeAuditPurpose(input.purpose);
@@ -171,6 +176,17 @@ export class PersonalDataAuditLogService {
       previousHash,
       entryHash
     };
+  }
+
+  /**
+   * Der Fingerabdruck wird hier zentral aus dem gespeicherten Datensatz
+   * berechnet; ein vom Aufrufer mitgegebener Wert wird nie übernommen.
+   */
+  private withContentFingerprint(input: CreatePersonalDataAuditInput): Record<string, unknown> | undefined {
+    const { [AUDIT_CONTENT_FINGERPRINT_FIELD]: _ignored, ...metadata } = input.metadata ?? {};
+    if (!input.subjectId || !AUDIT_CONTENT_WRITE_ACTIONS.has(input.action)) return metadata;
+    const fingerprint = computeContentFingerprint(this.database, input.subjectType, input.subjectId);
+    return fingerprint ? { ...metadata, [AUDIT_CONTENT_FINGERPRINT_FIELD]: fingerprint } : metadata;
   }
 
   list(limit = 500): PersonalDataAuditRecord[] {
