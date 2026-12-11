@@ -82,7 +82,7 @@ describe('unified search migration', () => {
           VALUES (?, ?, 'fixture', '2026-01-01', 'sql')`).run(filename.slice(0, 4), filename);
       }
       const result = new MigrationService(db, new URL('../../../../database/schema.sql', import.meta.url).pathname, migrationDir.pathname).migrate();
-      expect(result.currentSchemaVersion).toBe('0071');
+      expect(result.currentSchemaVersion).toBe('0072');
       expect(db.prepare("SELECT display_name FROM cases WHERE id = 'case-1'").get()).toEqual({ display_name: 'Bestand' });
       expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'search_entries'").get()).toEqual({ name: 'search_entries' });
       const before = clock(db);
@@ -103,7 +103,7 @@ describe('unified search migration', () => {
     const second = new DatabaseService();
     try {
       const db = await first.open(file, key);
-      expect(new MigrationService(db, schemaPath, migrationDir).migrate().currentSchemaVersion).toBe('0071');
+      expect(new MigrationService(db, schemaPath, migrationDir).migrate().currentSchemaVersion).toBe('0072');
       db.prepare("INSERT INTO contacts(id, first_name, last_name, category, created_at, updated_at) VALUES ('contact-1', 'Lokaler', 'Tresortreffer', 'sonstiges', '2026-01-01', '2026-01-01')").run();
       expect(new UnifiedSearchIndexService(db).search({ query: 'Tresortreffer', area: 'all_data' }).total).toBe(1);
       first.close();

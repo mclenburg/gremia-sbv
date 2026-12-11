@@ -40,8 +40,8 @@ export class OfficeHandoverPayloadService {
     return {
       documentTemplates: rows(this.database, 'SELECT * FROM document_templates WHERE is_system = 0 ORDER BY template_key')
         .map((data, index) => ({ ref: packageRef('document_template', index), data })),
-      deadlineTemplates: rows(this.database, 'SELECT * FROM deadline_templates ORDER BY template_key')
-        .map((data, index) => ({ ref: packageRef('deadline_template', index), data })),
+      // Ältere Empfängerversionen erwarten die frühere Fristvorlagen-Sammlung; sie bleibt deshalb leer im Paket.
+      deadlineTemplates: [],
       retentionSettings: { ...new RetentionService(this.database, this.dataDirectoryProvider).getSettings() },
       privacyReviews: rows(this.database, `
         SELECT * FROM privacy_review_items

@@ -323,7 +323,7 @@ export const HELP_REGISTRY = {
     id: "caseHandover.office", kicker: "Amtswechsel", title: "Dauerhafte Amtsübergabe",
     summary: "Die Amtsübergabe dient dem geordneten Wechsel zur gewählten Nachfolge.",
     blocks: [
-      { type: "paragraph", text: "Übergeben werden ausgewählte Fallakten, erforderliche Dokumente, offene Fristen, Datenschutzstatus, Vorlagen, Fristenregeln und digitale Wahlakten. Das persönliche Tätigkeitsjournal bleibt ausgeschlossen." },
+      { type: "paragraph", text: "Übergeben werden ausgewählte Fallakten, erforderliche Dokumente, offene Fristen, Datenschutzstatus, Vorlagen, Aufbewahrungsregeln und digitale Wahlakten. Das persönliche Tätigkeitsjournal bleibt ausgeschlossen." },
       { type: "paragraph", text: "Bereits erzeugte anonymisierte Berichte können als Dokument Bestandteil einer ausgewählten Fallakte sein." },
       { type: "paragraph", text: "Vor dem Export muss der Umfang bewusst bestätigt werden. Physische Originale, Passwörter und externe Zugangsdaten sind nicht Bestandteil des Pakets." },
     ],

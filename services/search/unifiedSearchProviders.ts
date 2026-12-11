@@ -26,7 +26,6 @@ const MANUAL_TEXT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   case_legal_references: ['note'],
   case_note_links: ['label', 'accessible_label'],
   compliance_incidents: ['category', 'summary', 'affected_data_categories', 'immediate_measures', 'lessons_learned'],
-  deadline_templates: ['title', 'confidential_title', 'description', 'legal_basis'],
   deadlines: ['title', 'confidential_title', 'description', 'legal_basis'],
   document_templates: ['title', 'description', 'subject', 'body', 'tags_json'],
   gremia_br_workspace_actions: ['action_type', 'target_body_name', 'purpose', 'status'],

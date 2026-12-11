@@ -849,7 +849,7 @@
         expiredVacationCount: 0,
         returnableCount: 0,
         officeHandoverCount: 0,
-        officeInventory: { templateCount: 0, deadlineTemplateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false },
+        officeInventory: { templateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false },
         outgoing: [],
         incoming: [],
       }),
@@ -860,7 +860,7 @@
           ? [{ id: 'case_selection', label: `${selectedCases.length} Fallakte(n) ausgewählt`, description: 'Die Auswahl bestimmt den fachlichen Umfang der Übergabe.', state: 'ready', requiresAcknowledgement: false }]
           : [{ id: 'case_selection', label: 'Fallauswahl fehlt', description: 'Für eine Übergabe muss mindestens eine konkrete Fallakte ausgewählt sein.', state: 'blocking', requiresAcknowledgement: false }];
         if (packageType === 'office_handover') {
-          items.push({ id: 'office_scope', label: 'Amtsbestand statt Privatjournal', description: 'Vorlagen, Fristenregeln, Wahlakten und Datenschutzstatus gehören zur Amtsübergabe; das persönliche Tätigkeitsjournal bleibt ausgeschlossen.', state: 'attention', requiresAcknowledgement: true });
+          items.push({ id: 'office_scope', label: 'Amtsbestand statt Privatjournal', description: 'Vorlagen, Aufbewahrungsregeln, Wahlakten und Datenschutzstatus gehören zur Amtsübergabe; das persönliche Tätigkeitsjournal bleibt ausgeschlossen.', state: 'attention', requiresAcknowledgement: true });
         }
         if (packageType === 'return_delta') {
           items.push({ id: 'return_delta_scope', label: 'Nur Änderungen aus der Vertretung', description: 'Das Rückgabepaket enthält nur seit dem Import hinzugekommene oder geänderte Fallinhalte.', state: 'attention', requiresAcknowledgement: true });
@@ -878,7 +878,7 @@
         measureCount: 0,
         documentCount: 0,
         deadlineCount: 0,
-        officeScope: input.packageType === 'office_handover' ? { templateCount: 0, deadlineTemplateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false } : undefined,
+        officeScope: input.packageType === 'office_handover' ? { templateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false } : undefined,
       }),
       exportReturnDelta: async () => ({ exported: false, filePath: '', packageId: '', packageType: 'return_delta', caseCount: 0, measureCount: 0, documentCount: 0, deadlineCount: 0 }),
       selectFile: async () => ({ canceled: false, filePath: 'selected-office-handover-token', fileName: 'amtsuebergabe.gsbvtransfer' }),
@@ -907,11 +907,11 @@
           },
           warnings: [],
           integrity: { verified: true, algorithm: 'aes-256-gcm', formatVersion: 3, legacyFormat: false },
-          officeScope: { templateCount: 0, deadlineTemplateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false },
+          officeScope: { templateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false },
           legacyImportConfirmationRequired: false,
         },
       }),
-      import: async () => ({ imported: true, packageId: 'handover-e2e-office', mode: 'create_new', createdCaseIds: ['case-imported-office'], updatedCaseIds: [], measureCount: 0, documentCount: 0, deadlineCount: 0, privacyReviewCaseIds: ['case-imported-office'], expired: false, officeImport: { templateCount: 0, deadlineTemplateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, officeConfigurationApplied: true } }),
+      import: async () => ({ imported: true, packageId: 'handover-e2e-office', mode: 'create_new', createdCaseIds: ['case-imported-office'], updatedCaseIds: [], measureCount: 0, documentCount: 0, deadlineCount: 0, privacyReviewCaseIds: ['case-imported-office'], expired: false, officeImport: { templateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, officeConfigurationApplied: true } }),
       continueExpired: async (caseId) => ({ caseId, confirmed: true, confirmedAt: now }),
     },
 

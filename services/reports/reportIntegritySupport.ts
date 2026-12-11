@@ -42,7 +42,7 @@ export function collectIntegrityDatabase(db: DatabaseAdapter, storage: ReturnTyp
   const quickResult = quickRows.map((row) => String(row.quick_check ?? Object.values(row)[0] ?? "")).filter(Boolean);
   const requiredTables = [
     "cases", "persons", "case_notes", "case_note_cases", "case_documents", "deadlines",
-    "deadline_templates", "contacts", "contact_text_references", "report_exports", "schema_migrations",
+    "contacts", "contact_text_references", "report_exports", "schema_migrations",
     "schema_migration_log", "settings", "personal_data_audit_log",
   ];
   const documentRows = rows(db, `SELECT id, filename, storage_path, document_key, iv, auth_tag FROM case_documents`);

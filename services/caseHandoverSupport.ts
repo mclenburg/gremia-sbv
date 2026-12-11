@@ -42,7 +42,8 @@ export type PackagePayload = {
 
 export type OfficeHandoverPayload = {
   documentTemplates: Array<{ ref: string; data: Row }>;
-  deadlineTemplates: Array<{ ref: string; data: Row }>;
+  /** Frühere Fristvorlagen; werden nicht mehr exportiert und beim Import ignoriert. */
+  deadlineTemplates?: Array<{ ref: string; data: Row }>;
   retentionSettings: Record<string, unknown>;
   privacyReviews: Array<{ ref: string; caseRef: string; data: Row }>;
   elections: Array<{ ref: string; data: import('./electionTransferPolicy.js').ElectionTransferPayload }>;
@@ -71,7 +72,6 @@ export function officeHandoverScope(payload: PackagePayload) {
   if (!payload.officeData) return undefined;
   return {
     templateCount: payload.officeData.documentTemplates.length,
-    deadlineTemplateCount: payload.officeData.deadlineTemplates.length,
     electionCount: payload.officeData.elections.length,
     electionDocumentCount: payload.officeData.electionDocuments.length,
     privacyReviewCount: payload.officeData.privacyReviews.length,

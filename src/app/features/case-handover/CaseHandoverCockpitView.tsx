@@ -22,7 +22,7 @@ const EMPTY_COCKPIT: CaseHandoverCockpit = {
   expiredVacationCount: 0,
   returnableCount: 0,
   officeHandoverCount: 0,
-  officeInventory: { templateCount: 0, deadlineTemplateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false },
+  officeInventory: { templateCount: 0, electionCount: 0, electionDocumentCount: 0, privacyReviewCount: 0, activityJournalIncluded: false },
   outgoing: [],
   incoming: [],
 };

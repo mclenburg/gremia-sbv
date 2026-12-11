@@ -14,7 +14,7 @@ function validOfficePayload(): PackagePayload {
     cases: [{ ref: 'case_1', data: { id: 'case-source-1', case_id: 'case-source-1', measure_id: '', protected_person_id: null } }],
     protectedPersons: [], notes: [], measures: [], measureNotes: [], deadlines: [], documents: [],
     officeData: {
-      documentTemplates: [], deadlineTemplates: [], retentionSettings: { moduleRules: {} },
+      documentTemplates: [], retentionSettings: { moduleRules: {} },
       privacyReviews: [], elections: [], electionDocuments: [], activityJournalIncluded: false,
     },
   };
@@ -24,6 +24,12 @@ describe('Übergabepaket-Validierung', () => {
   it('akzeptiert einen vollständigen minimalen Amtsbestand ohne Journal', () => {
     const payload = validOfficePayload();
     expect(assertCaseHandoverPayload(payload, CASE_HANDOVER_VERSION).officeData?.activityJournalIncluded).toBe(false);
+  });
+
+  it('akzeptiert Amtsbestände älterer Versionen mit Fristvorlagen', () => {
+    const payload = validOfficePayload();
+    payload.officeData!.deadlineTemplates = [{ ref: 'deadline_template_1', data: { template_key: 'bem.followup', title: 'Wiedervorlage' } as never }];
+    expect(assertCaseHandoverPayload(payload, CASE_HANDOVER_VERSION).officeData?.deadlineTemplates).toHaveLength(1);
   });
 
   it('weist Pakete mit persönlichem Tätigkeitsjournal zurück', () => {

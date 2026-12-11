@@ -119,7 +119,6 @@ export class CaseHandoverCockpitService {
     const count = (sql: string): number => Number(this.database.prepare<{ count: number }>(sql).get()?.count ?? 0);
     return {
       templateCount: count('SELECT COUNT(*) AS count FROM document_templates WHERE is_system = 0'),
-      deadlineTemplateCount: count('SELECT COUNT(*) AS count FROM deadline_templates'),
       electionCount: count('SELECT COUNT(*) AS count FROM sbv_elections'),
       electionDocumentCount: count("SELECT COUNT(*) AS count FROM sbv_workflow_document_links WHERE owner_type = 'election'"),
       privacyReviewCount: count("SELECT COUNT(*) AS count FROM privacy_review_items WHERE status = 'open'"),

@@ -100,7 +100,6 @@ export const SEARCH_SOURCE_CATALOG: readonly SearchSourceDefinition[] = [
   source('template_render', 'Vorlagen', 'template_renders', 'linked', 'template_renders.case_id', 'template_render', 'templateService/caseAnonymizationService', 'planned'),
   source('recruiting', 'Stellenbesetzung', 'recruiting_participations', 'standalone', null, 'recruiting', 'recruitingParticipationService/retentionService', 'planned', ['recruiting_interview_events']),
   source('deadline', 'Fristen', 'deadlines', 'linked', 'deadlines.case_id', 'deadline', 'deadlineService/retentionService', 'planned'),
-  source('deadline_template', 'Fristen', 'deadline_templates', 'standalone', null, 'deadline_template', 'deadlineService', 'planned'),
   source('control_protocol', 'SBV-Steuerung', 'sbv_control_protocols', 'standalone', null, 'control', 'sbvControlProtocolService/retentionService', 'planned'),
   source('resource', 'SBV-Steuerung', 'sbv_resource_records', 'standalone', null, 'resource', 'sbvResourceService/retentionService', 'planned'),
   source('compliance_incident', 'SBV-Steuerung', 'compliance_incidents', 'standalone', null, 'compliance', 'complianceIncidentService/retentionService', 'planned'),

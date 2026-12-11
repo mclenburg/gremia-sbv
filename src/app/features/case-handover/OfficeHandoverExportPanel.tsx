@@ -67,14 +67,14 @@ export function OfficeHandoverExportPanel({
     <form className="industrial-stack" onSubmit={submit}>
       <div className="industrial-message" role="note">
         <strong>Enthaltener Amtsbestand</strong>
-        <p>{inventory.templateCount} individuelle Vorlage(n), {inventory.deadlineTemplateCount} Fristenregel(n), {inventory.electionCount} Wahlakte(n) mit {inventory.electionDocumentCount} Dokument(en) und {inventory.privacyReviewCount} offene Datenschutzprüfung(en).</p>
+        <p>{inventory.templateCount} individuelle Vorlage(n), {inventory.electionCount} Wahlakte(n) mit {inventory.electionDocumentCount} Dokument(en) und {inventory.privacyReviewCount} offene Datenschutzprüfung(en).</p>
       </div>
       <CaseHandoverCasePicker cases={cases} selectedIds={caseIds} onChange={setCaseIds} legend="Erforderliche Fallakten für die Amtsübergabe" />
       <TransferProtectionFields value={protection} onChange={setProtection} targetLabel="Öffentliche Empfängerkennung der Nachfolgeinstanz" />
       <CaseHandoverChecklistPanel packageType="office_handover" caseIds={caseIds} acknowledgements={acknowledgedItemIds} onAcknowledgementsChange={setAcknowledgedItemIds} />
       <label className="industrial-checkbox-row">
         <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.currentTarget.checked)} required className="industrial-input" />
-        <span>Ich habe Fallauswahl, Wahlakten, Vorlagen, Fristenregeln und Datenschutzstatus geprüft.</span>
+        <span>Ich habe Fallauswahl, Wahlakten, Vorlagen, Aufbewahrungsregeln und Datenschutzstatus geprüft.</span>
       </label>
       {error ? <div className="industrial-message industrial-message-warning" role="alert">{error}</div> : null}
       {result?.exported ? <FileLocationNotice filePath={result.filePath} label="Amtsübergabepaket gespeichert" /> : null}

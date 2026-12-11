@@ -21,8 +21,8 @@ describe('Format-5-Ledger-Migration 0071', () => {
       db.prepare(`INSERT INTO case_handover_import_items (id, handover_import_id, local_entity_type, local_entity_id, package_ref, created_at)
         VALUES ('old-item', 'old-import', 'deadline', 'local-deadline', 'deadline_1', '2026-11-01')`).run();
       const migration = new MigrationService(db, path.resolve('database/schema.sql'), path.resolve('database/migrations'));
-      expect(migration.migrate().currentSchemaVersion).toBe('0071');
-      expect(migration.migrate().currentSchemaVersion).toBe('0071');
+      expect(migration.migrate().currentSchemaVersion).toBe('0072');
+      expect(migration.migrate().currentSchemaVersion).toBe('0072');
       expect(db.prepare('SELECT package_id, target_key_fingerprint, format_version FROM case_handover_exports WHERE id = ?').get('old-export'))
         .toEqual({ package_id: 'handover_old_export', target_key_fingerprint: null, format_version: null });
       expect(db.prepare('SELECT local_entity_id, baseline_sha256 FROM case_handover_import_items WHERE id = ?').get('old-item'))

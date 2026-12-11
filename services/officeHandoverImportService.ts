@@ -33,7 +33,6 @@ export class OfficeHandoverImportService {
     if (!payload.officeData) throw new Error('Amtsübergabepaket enthält keinen Amtsbestand.');
     const office = payload.officeData;
     const templateCount = this.importDocumentTemplates(office);
-    const deadlineTemplateCount = applyOfficeConfiguration ? this.importDeadlineTemplates(office) : 0;
     if (applyOfficeConfiguration) {
       new RetentionService(this.database, this.dataDirectoryProvider).updateSettings(
         normalizeRetentionSettings(office.retentionSettings as Partial<RetentionSettings>),
@@ -43,7 +42,6 @@ export class OfficeHandoverImportService {
     const privacyReviewCount = this.importPrivacyReviews(payload, office, caseRefToLocal, personRefToLocal);
     return {
       templateCount,
-      deadlineTemplateCount,
       electionCount: electionResult.electionCount,
       electionDocumentCount: electionResult.documentCount,
       privacyReviewCount,
@@ -81,43 +79,6 @@ export class OfficeHandoverImportService {
       candidate = `${base}.${sequence++}`;
     }
     return candidate;
-  }
-
-  private importDeadlineTemplates(office: OfficeHandoverPayload): number {
-    for (const item of office.deadlineTemplates) {
-      const source = item.data;
-      const key = String(source.template_key);
-      const existing = this.database.prepare<{ id: string }>('SELECT id FROM deadline_templates WHERE template_key = ?').get(key);
-      if (existing) {
-        this.database.prepare(`
-          UPDATE deadline_templates SET title = ?, confidential_title = ?, description = ?, process_type = ?,
-            deadline_type = ?, offset_days = ?, offset_hours = ?, reminder_days_before = ?, legal_basis = ?,
-            severity = ?, is_legal_deadline = ?, warning_threshold_hours = ?, critical_threshold_hours = ?,
-            enabled = ?, updated_at = ? WHERE id = ?
-        `).run(
-          source.title, source.confidential_title ?? null, source.description ?? null, source.process_type,
-          source.deadline_type, source.offset_days ?? 0, source.offset_hours ?? 0, source.reminder_days_before ?? null,
-          source.legal_basis ?? null, source.severity ?? 'normal', source.is_legal_deadline ?? 0,
-          source.warning_threshold_hours ?? 48, source.critical_threshold_hours ?? 24, source.enabled ?? 1,
-          source.updated_at ?? new Date().toISOString(), existing.id,
-        );
-      } else {
-        this.database.prepare(`
-          INSERT INTO deadline_templates (
-            id, template_key, title, confidential_title, description, process_type, deadline_type,
-            offset_days, offset_hours, reminder_days_before, legal_basis, severity, is_legal_deadline,
-            warning_threshold_hours, critical_threshold_hours, enabled, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `).run(
-          randomUUID(), key, source.title, source.confidential_title ?? null, source.description ?? null,
-          source.process_type, source.deadline_type, source.offset_days ?? 0, source.offset_hours ?? 0,
-          source.reminder_days_before ?? null, source.legal_basis ?? null, source.severity ?? 'normal',
-          source.is_legal_deadline ?? 0, source.warning_threshold_hours ?? 48, source.critical_threshold_hours ?? 24,
-          source.enabled ?? 1, source.created_at ?? new Date().toISOString(), source.updated_at ?? new Date().toISOString(),
-        );
-      }
-    }
-    return office.deadlineTemplates.length;
   }
 
   private importElections(office: OfficeHandoverPayload, importedAt: string, trackFile: TrackImportedFile): { electionCount: number; documentCount: number } {

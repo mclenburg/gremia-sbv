@@ -175,27 +175,6 @@ CREATE TABLE IF NOT EXISTS deadlines (
 
 
 
-CREATE TABLE IF NOT EXISTS deadline_templates (
-  id TEXT PRIMARY KEY,
-  template_key TEXT NOT NULL UNIQUE,
-  title TEXT NOT NULL,
-  confidential_title TEXT,
-  description TEXT,
-  process_type TEXT NOT NULL,
-  deadline_type TEXT NOT NULL CHECK (deadline_type IN ('legal_deadline', 'follow_up', 'appointment', 'warning', 'workflow_step')) DEFAULT 'follow_up',
-  offset_days INTEGER NOT NULL DEFAULT 0,
-  offset_hours INTEGER NOT NULL DEFAULT 0,
-  reminder_days_before INTEGER,
-  legal_basis TEXT,
-  severity TEXT NOT NULL CHECK (severity IN ('normal', 'important', 'critical', 'fatal')) DEFAULT 'normal',
-  is_legal_deadline INTEGER NOT NULL DEFAULT 0,
-  warning_threshold_hours INTEGER NOT NULL DEFAULT 48,
-  critical_threshold_hours INTEGER NOT NULL DEFAULT 24,
-  enabled INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
-);
-
 CREATE TABLE IF NOT EXISTS deadline_audit (
   id TEXT PRIMARY KEY,
   deadline_id TEXT NOT NULL REFERENCES deadlines(id) ON DELETE CASCADE,
@@ -417,7 +396,6 @@ CREATE INDEX IF NOT EXISTS idx_deadlines_case_measure ON deadlines(case_id, meas
 CREATE INDEX IF NOT EXISTS idx_deadlines_person_id ON deadlines(person_id);
 CREATE INDEX IF NOT EXISTS idx_deadlines_process ON deadlines(process_type, process_id);
 CREATE INDEX IF NOT EXISTS idx_deadlines_dashboard_from_at ON deadlines(dashboard_from_at);
-CREATE INDEX IF NOT EXISTS idx_deadline_templates_process_type ON deadline_templates(process_type);
 CREATE INDEX IF NOT EXISTS idx_deadline_audit_deadline_id ON deadline_audit(deadline_id);
 
 CREATE INDEX IF NOT EXISTS idx_case_notes_case_id ON case_notes(case_id);

@@ -36,7 +36,6 @@ export interface CaseHandoverChecklistInput {
 
 export interface OfficeHandoverScope {
   templateCount: number;
-  deadlineTemplateCount: number;
   electionCount: number;
   electionDocumentCount: number;
   privacyReviewCount: number;
@@ -134,7 +133,6 @@ export interface CaseHandoverImportInput {
 
 export interface OfficeHandoverImportSummary {
   templateCount: number;
-  deadlineTemplateCount: number;
   electionCount: number;
   electionDocumentCount: number;
   privacyReviewCount: number;

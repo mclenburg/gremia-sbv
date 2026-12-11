@@ -117,7 +117,7 @@ Die Amtsübergabe enthält:
 - die bewusst ausgewählten Fallakten mit Maßnahmen, Notizen, Dokumenten und Fristen,
 - offene Datenschutzprüfungen dieser Fallakten,
 - individuelle Dokumentvorlagen,
-- Fristvorlagen und die konfigurierten Aufbewahrungsregeln,
+- die konfigurierten Aufbewahrungsregeln,
 - digitale Wahlakten einschließlich der in Gremia.SBV abgelegten Wahldokumente,
 - Nachweise zu physischen Wahlunterlagen und bestehenden Aufbewahrungssperren.
 
@@ -136,7 +136,7 @@ Ein bereits erzeugter, anonymisierter Tätigkeitsbericht kann übergeben werden,
 1. Prüfe offene Fallakten, Fristen, Datenschutzaufträge und Wahlakten.
 2. Öffne im Bereich **Übergaben** das Register **Amtsübergabe**.
 3. Wähle alle erforderlichen Fallakten aus. Bei größeren Beständen filterst du gezielt; die Auswahl zeigt nur eine begrenzte Trefferliste und eine separate Zusammenfassung der ausgewählten Akten.
-4. Prüfe die angezeigten Anzahlen für Vorlagen, Fristenregeln, Wahlakten, Wahldokumente und Datenschutzaufträge.
+4. Prüfe die angezeigten Anzahlen für Vorlagen, Aufbewahrungsregeln, Wahlakten, Wahldokumente und Datenschutzaufträge.
 5. Wähle ein Empfängerprofil oder füge die vollständige öffentliche Empfängerkennung ein. Prüfe die angezeigte Zielinstanz-ID.
 6. Trage die Transport-Passphrase ein.
 7. Bestätige den geprüften Umfang und exportiere das Paket.

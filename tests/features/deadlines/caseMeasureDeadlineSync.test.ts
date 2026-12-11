@@ -40,7 +40,7 @@ describe('Vorgangsgeführte Fristen im BEM', () => {
       expect.objectContaining({ sourceEvent: 'bem.next_review', dueAt: '2027-02-01T09:00:00.000Z', status: 'open' }),
     ]));
 
-    bem.update(process.id, { employeeResponse: 'zugestimmt', employeeResponseAt: '2026-12-16T10:00:00.000Z' });
+    bem.update(process.id, { employeeResponse: 'angenommen', employeeResponseAt: '2026-12-16T10:00:00.000Z' });
     expect(deadlinesOf(process.id)).toEqual(expect.arrayContaining([
       expect.objectContaining({ sourceEvent: 'bem_process_created', status: 'done' }),
       expect.objectContaining({ sourceEvent: 'bem.next_review', status: 'open' }),

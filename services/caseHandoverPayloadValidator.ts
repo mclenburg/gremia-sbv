@@ -44,7 +44,7 @@ function assertOfficePayload(payload: PackagePayload, formatVersion: number): nu
   if (!office || !isRecord(office) || office.activityJournalIncluded !== false) throw new Error('Amtsübergabepaket enthält keinen gültigen Amtsbestand.');
   const collections: Array<[string, unknown]> = [
     ['Amtsvorlagen', office.documentTemplates],
-    ['Fristvorlagen', office.deadlineTemplates],
+    ['Fristvorlagen', office.deadlineTemplates ?? []],
     ['Datenschutzstatus', office.privacyReviews],
     ['Wahlakten', office.elections],
     ['Wahldokumente', office.electionDocuments],

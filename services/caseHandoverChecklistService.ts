@@ -163,7 +163,7 @@ export class CaseHandoverChecklistService {
       items.push(item({
         id: 'office_scope',
         label: 'Amtsbestand statt Privatjournal',
-        description: 'Vorlagen, Fristenregeln, Wahlakten und Datenschutzstatus gehören zur Amtsübergabe; das persönliche Tätigkeitsjournal bleibt ausgeschlossen.',
+        description: 'Vorlagen, Aufbewahrungsregeln, Wahlakten und Datenschutzstatus gehören zur Amtsübergabe; das persönliche Tätigkeitsjournal bleibt ausgeschlossen.',
         state: 'attention',
         requiresAcknowledgement: true,
       }));

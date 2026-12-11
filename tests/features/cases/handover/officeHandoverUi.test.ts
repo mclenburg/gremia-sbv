@@ -25,7 +25,6 @@ describe('P2 – Amtsübergabe in der Oberfläche', () => {
         cases: [caseRecord],
         inventory: {
           templateCount: 2,
-          deadlineTemplateCount: 3,
           electionCount: 1,
           electionDocumentCount: 4,
           privacyReviewCount: 1,

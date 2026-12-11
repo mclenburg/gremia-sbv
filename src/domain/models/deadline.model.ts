@@ -75,27 +75,6 @@ export interface DeadlineRecord {
   updatedAt: string;
 }
 
-export interface DeadlineTemplateRecord {
-  id: string;
-  templateKey: string;
-  title: string;
-  confidentialTitle?: string;
-  description?: string;
-  processType: DeadlineProcessType;
-  deadlineType: DeadlineType;
-  offsetDays: number;
-  offsetHours: number;
-  reminderDaysBefore?: number;
-  legalBasis?: string;
-  severity: DeadlineSeverity;
-  isLegalDeadline: boolean;
-  warningThresholdHours: number;
-  criticalThresholdHours: number;
-  enabled: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface CreateDeadlineInput {
   caseId?: string;
   measureId?: string;
