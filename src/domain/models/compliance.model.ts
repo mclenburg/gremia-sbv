@@ -323,3 +323,8 @@ export interface UpdateComplianceIncidentInput {
   closedAt?: string;
   lessonsLearned?: string;
 }
+
+/** Ergebnis von „Kettenstand festhalten“: der ausgedruckte bzw. versendete Stand der Audit-Kette. */
+export type AuditChainAnchorExportResult =
+  | { exported: false }
+  | { exported: true; sequence: number; entryHash: string; recordedAt: string };

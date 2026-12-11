@@ -7,6 +7,7 @@ import {
 import { complianceFindingToTone } from "../../../shared/status/statusTone";
 import type { ComplianceStatusOverview } from "../../../../domain/models/compliance.model";
 import { technicalLevelLabel } from "../complianceViewUtils";
+import { AuditChainAnchorButton } from "./AuditChainAnchorButton";
 
 export function ComplianceStatusPanel({
   overview,
@@ -62,7 +63,10 @@ export function ComplianceStatusPanel({
         </div>
       )}
 
-      <ToolbarButton onClick={onRefresh}>Systemzustand aktualisieren</ToolbarButton>
+      <div className="industrial-action-row">
+        <ToolbarButton onClick={onRefresh}>Systemzustand aktualisieren</ToolbarButton>
+        <AuditChainAnchorButton />
+      </div>
     </section>
   );
 }

@@ -69,6 +69,10 @@ Regeln:
 
 Audit-Einträge sollen Nachvollziehbarkeit schaffen, ohne selbst zum Datenschutzproblem zu werden. Deshalb werden keine Passwörter, Tokens, Suchbegriffe, Dokumentinhalte, Diagnosen, Personennamen oder Falltitel protokolliert. Bei Lösch- und Anonymisierungsvorgängen zeigt die Oberfläche einen Hinweis, dass Sicherheitseinträge im Audit-Log ohne Direktidentifikatoren erhalten bleiben.
 
+Schreibende Ereignisse zu Fallakte, Notizen, Dokumenten, Kündigungsanhörung, BEM, Prävention und Gleichstellung tragen zusätzlich einen Inhalts-Fingerabdruck (`contentSha256`, SHA-256 über eine feste Liste fachlicher Spalten, `services/auditContentFingerprint.ts`). Er wird beim Protokollieren aus dem gespeicherten Datensatz berechnet; ein vom Aufrufer übergebener Wert wird verworfen. Technische Spalten (Suchindex, OCR, Übergabestatus, `updated_at`) gehören nicht dazu, damit Migrationen und Hintergrundaufgaben keine Abweichungen erzeugen. Wer die Spaltenliste ändert, erhöht `AUDIT_CONTENT_FINGERPRINT_VERSION`. Jeder Schreibpfad, der fachliche Spalten dieser Tabellen ändert, muss ein eigenes Audit-Ereignis schreiben – sonst weist der Nachweis zur Fallakte den Datensatz als abweichend aus.
+
+Der Nachweis zur Fallakte (`services/caseEvidenceReportService.ts`) prüft die gesamte Kette, gleicht die Fingerabdrücke ab und listet die Chronologie ohne Lesezugriffe. „Kettenstand festhalten“ (`services/auditChainAnchorService.ts`) exportiert den Kettenkopf zur Aufbewahrung außerhalb der Anwendung; der Vorgang wird als Ereignis `audit_chain_anchor` protokolliert, dessen Vorgänger-Prüfwert der festgehaltene Stand ist.
+
 ## Barrierefreiheit als Sicherheitsmerkmal
 
 Verlässliche Rückmeldungen sind Teil sicherer Bedienung. Speichern, Löschen, Verbindungstests, Suche, Import und Fehler müssen sichtbar und für Screenreader wahrnehmbar sein.

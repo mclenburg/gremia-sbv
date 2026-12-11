@@ -1,5 +1,7 @@
 import { ActivityJournalPreferenceService, ActivityJournalService, PersonalDataAuditLogService, MeasureLifecycleAuditService, SearchIndexService, BackupService, BemService, CaseAnonymizationService, CaseHandoverService, CaseMeasureService, CaseService, ComplianceIncidentService, ComplianceSelfCheckService, ContactService, DeadlineService, DsarPrefillService, EqualizationService, EqualizationIntakeService, EmployerQuotaSettingsService, GremiaBrAuthService, GremiaBrCacheService, GremiaBrExternalReferenceService, GremiaBrSettingsService, GremiaBrWorkspaceActionService, KnowledgeService, MobileCompanionReturnService, MobileCompanionService, ParticipationService, PersonAnonymizationService, PersonImportService, PersonStatusExpiryService, PreventionService, PrivacyReviewService, ProtectedPersonService, RecruitingParticipationService, ReportService, RetentionService, SbvControlProtocolService, SbvParticipationViolationDocumentService, SbvParticipationViolationService, SbvParticipationViolationTemplateService, SbvResourceService, TemplateDefaultService, TemplateService, TransferInstanceIdentityService, TransferRecipientProfileService, TerminationService, WorkplaceAccommodationService, SbvMeetingService, SbvAssemblyService, EmployerObligationService, InclusionAgreementService, ComplaintWorkflowService, SbvOfficeDocumentService, SbvOfficeWorkflowDocumentAdapter, SbvElectionService, SbvElectionDocumentService, ElectionExecutionService, ElectionArchiveService, ElectionTransferService, type DatabaseAdapter, type SecurityService } from './applicationServiceDependencies.js';
 import { TextEntityReferenceService } from '../services/textEntityReferenceService.js';
+import { CaseEvidenceReportService } from '../services/caseEvidenceReportService.js';
+import { AuditChainAnchorService } from '../services/auditChainAnchorService.js';
 import { UnifiedSearchIndexService } from '../services/search/unifiedSearchIndexService.js';
 import { VacationV5ReturnFileService } from '../services/vacationV5ReturnFileService.js';
 import { VacationV5FileService } from '../services/vacationV5FileService.js';
@@ -63,6 +65,10 @@ export class ApplicationServices {
 
   auditLog = (): PersonalDataAuditLogService =>
     this.databaseService('auditLog', (database) => new PersonalDataAuditLogService(database));
+  caseEvidence = (): CaseEvidenceReportService =>
+    this.databaseService('caseEvidence', (database) => new CaseEvidenceReportService(database));
+  auditChainAnchor = (): AuditChainAnchorService =>
+    this.databaseService('auditChainAnchor', (database) => new AuditChainAnchorService(database));
   lifecycleAudit = (): MeasureLifecycleAuditService =>
     this.databaseService('lifecycleAudit', (database) => new MeasureLifecycleAuditService(database, this.auditLog()));
   searchIndex = (): SearchIndexService =>

@@ -158,6 +158,11 @@ export function createCasesApi(invokeIpc: IpcInvoker) {
         suggestedFileName?: string,
       ): Promise<{ exported: boolean; filePath: string }> =>
         invokeIpc(IPC_CHANNELS.casesDocumentsExport, id, suggestedFileName),
+      exportEvidence: (
+        caseId: string,
+        suggestedFileName?: string,
+      ): Promise<{ exported: boolean; filePath: string }> =>
+        invokeIpc(IPC_CHANNELS.casesEvidenceExport, caseId, suggestedFileName),
       search: (input: CaseContentSearchInput): Promise<CaseSearchResult[]> =>
         invokeIpc(IPC_CHANNELS.casesSearch, input),
       searchUnified: (input: UnifiedSearchQuery): Promise<UnifiedSearchPage> =>

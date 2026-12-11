@@ -3,7 +3,7 @@ import type { CreateSbvResourceRecordInput, SbvResourceDashboardSummary, SbvReso
 import { IPC_CHANNELS } from "../ipc/channels.js";
 import type { CreateSbvControlProtocolInput, SbvControlProtocolRecord, UpdateSbvControlProtocolInput } from "../../src/domain/models/sbv-control-protocol.model.js";
 import type { CaseAnonymizationMode } from "../../src/domain/models/privacy-review.model.js";
-import type { ComplianceAuditChainStatus, ComplianceDatabaseIntegrityStatus, ComplianceIncidentRecord, ComplianceSelfCheckResult, CreateComplianceIncidentInput, DataSubjectAccessPrefill, DataSubjectAccessRequestInput, UpdateComplianceIncidentInput } from "../../src/domain/models/compliance.model.js";
+import type { AuditChainAnchorExportResult, ComplianceAuditChainStatus, ComplianceDatabaseIntegrityStatus, ComplianceIncidentRecord, ComplianceSelfCheckResult, CreateComplianceIncidentInput, DataSubjectAccessPrefill, DataSubjectAccessRequestInput, UpdateComplianceIncidentInput } from "../../src/domain/models/compliance.model.js";
 import type {
   RetentionDashboard,
   RetentionOperationResult,
@@ -29,6 +29,8 @@ export function createGovernanceApi(invokeIpc: IpcInvoker) {
   compliance: {
         auditChainStatus: (): Promise<ComplianceAuditChainStatus> =>
           invokeIpc(IPC_CHANNELS.complianceAuditChainStatus),
+        exportAuditChainAnchor: (): Promise<AuditChainAnchorExportResult> =>
+          invokeIpc(IPC_CHANNELS.complianceAuditChainAnchorExport),
         databaseIntegrityStatus: (): Promise<ComplianceDatabaseIntegrityStatus> =>
           invokeIpc(IPC_CHANNELS.complianceDatabaseIntegrityStatus),
         prefillDsar: (input: DataSubjectAccessRequestInput): Promise<DataSubjectAccessPrefill> =>

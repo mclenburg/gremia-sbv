@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { AlertTriangle, ShieldCheck } from 'lucide-react';
 import type { CaseRecord } from '../../../domain/models/case.model';
 import { ToolbarButton } from '../../shared/components/IndustrialButton';
+import { CaseEvidenceExportButton } from './CaseEvidenceExportButton';
 import { StatusBadge } from '../../shared/components/StatusBadges';
 import { ActivityJournalContextButton } from '../activity-journal/components/ActivityJournalContextButton';
 
@@ -179,6 +180,7 @@ export function CaseOverviewDetail({
         <OverviewMetric label="Kategorie" value={selectedCase?.category ?? '—'} />
         <OverviewMetric label="Personenbindung" value={bindingLabel(selectedCase)} />
       </div>
+      {selectedCase && <CaseEvidenceExportButton caseId={selectedCase.id} caseNumber={selectedCase.caseNumber} />}
       {contextualTemplateActions}
     </div>
   );

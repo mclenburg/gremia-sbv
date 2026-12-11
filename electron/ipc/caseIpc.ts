@@ -129,6 +129,26 @@ export function registerCaseIpc(
       return cases.exportDocument(documentId, result.filePath);
     },
   );
+  registerIpcHandler(ipcMain, IPC_CHANNELS.casesEvidenceExport,
+    async (_event, caseId: unknown, suggestedFileName?: unknown) => {
+      const validatedCaseId = assertString(caseId, "cases:evidence:export", "Fall-ID", { minLength: 1, maxLength: 120 });
+      const safeSuggestedFileName = sanitizeDialogFileName(
+        suggestedFileName,
+        "cases:evidence:export",
+        "vorgeschlagener Dateiname",
+      );
+      const result = await dialog.showSaveDialog({
+        title: "Nachweis zur Fallakte speichern",
+        defaultPath: safeSuggestedFileName,
+        buttonLabel: "Nachweis speichern",
+        filters: [{ name: "PDF", extensions: ["pdf"] }],
+      });
+      if (result.canceled || !result.filePath) {
+        return { exported: false, filePath: "" };
+      }
+      return services.caseEvidence().exportPdf(validatedCaseId, result.filePath);
+    },
+  );
   registerIpcHandler(ipcMain, IPC_CHANNELS.casesDocumentsSelectAndImport,
     async (_event, caseId: unknown, containsHealthData: unknown = true, measureId?: unknown) => {
       const validatedCaseId = assertString(

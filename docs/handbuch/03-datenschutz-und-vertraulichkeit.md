@@ -60,6 +60,16 @@ Typische Hinweise betreffen:
 
 Bearbeite Compliance-Hinweise nicht mechanisch. Prüfe immer den fachlichen Zweck: Brauche ich diese Daten wirklich? Ist der Vorgang noch erforderlich? Muss ein Export personenbezogene Inhalte enthalten oder reicht eine Zusammenfassung?
 
+## Kettenstand festhalten
+
+Gremia.SBV verkettet alle protokollierten Vorgänge über Prüfwerte. Wer die Datenbank vollständig neu aufbaut, könnte theoretisch auch eine neue, in sich stimmige Kette erzeugen. Dagegen hilft ein Stand, der außerhalb der Anwendung liegt:
+
+1. Im Compliance-Center **Kettenstand festhalten** wählen und das PDF speichern.
+2. Das Blatt ausdrucken und zu den SBV-Unterlagen nehmen oder an ein eigenes Postfach senden. Es enthält keine personenbezogenen Daten.
+3. Empfohlen: etwa monatlich und vor jeder Amtsübergabe.
+
+Jeder spätere Nachweis zur Fallakte listet die festgehaltenen Stände mit Eintrag und Prüfwert. Stimmen sie mit dem Ausdruck überein, wurde das Protokoll seitdem nicht neu aufgebaut. Zeigt die Protokollkette Auffälligkeiten, hält Gremia.SBV keinen neuen Stand fest.
+
 ## Aufbewahrungs- und Prüffristen einstellen
 
 Unter **Einstellungen → Datenschutz & Löschung** kannst du die Prüffristen der Anwendung pflegen. Neben technischen Prüffristen, etwa für Kontakte ohne Bezug oder erledigte Fristen, sind dort auch die fachlichen Standard-Aufbewahrungsfristen aller Module sichtbar und editierbar.

@@ -834,6 +834,7 @@
       selectAndImportDocuments: emptyList,
       openDocument: async () => ({ opened: true }),
       exportDocument: async () => ({ exported: true }),
+      exportEvidence: async (_caseId, suggestedFileName) => ({ exported: true, filePath: suggestedFileName || 'nachweis.pdf' }),
       deleteDocument: async () => ({ deleted: true }),
       search: searchSyntheticCaseContent,
       searchUnified: searchSyntheticCaseContent,
@@ -1042,6 +1043,7 @@
 
     compliance: {
       auditChainStatus: async () => ({ ok: true, checked: 3, firstSequence: 1, lastSequence: 3, latestHash: 'abc123def4567890', algorithm: 'sha256', chainVersion: 1, issueCount: 0, issues: [] }),
+      exportAuditChainAnchor: async () => ({ exported: true, sequence: 3, entryHash: 'abc123def4567890', recordedAt: new Date().toISOString() }),
       databaseIntegrityStatus: async () => ({ ok: true, schemaVersion: '0035', appliedSchemaVersion: '0035', missingTables: [], missingColumns: {}, issueCount: 0, issues: [], repairRequired: false }),
     },
 

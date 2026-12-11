@@ -71,6 +71,19 @@ Schreibe Notizen sachlich. Vermeide Mutmaßungen und emotionale Bewertungen. Bes
 
 Nicht geeignet sind Formulierungen, die Diagnosen, Schuldzuweisungen oder private Details ohne Zweck festhalten.
 
+## Nachweis zur Fallakte
+
+Klagt eine Kollegin oder ein Kollege ein Recht ein und kommt es auf die Dokumentation der SBV an, erstellt **Nachweis exportieren** in der Fallübersicht ein PDF für Anwalt oder Gericht. Es enthält:
+
+- das Ergebnis einer vollständigen Prüfung der Protokollkette,
+- alle Notizen, Dokumente und Verfahren der Fallakte mit Anlagedatum, letzter protokollierter Änderung und dem Abgleich **unverändert**, **abweichend** oder **ohne Fingerabdruck**,
+- die Chronologie aller protokollierten Änderungen mit Prüfwerten,
+- die bisher außerhalb festgehaltenen Kettenstände (siehe [Compliance-Center](03-datenschutz-und-vertraulichkeit.md#kettenstand-festhalten)).
+
+Grundlage ist ein Fingerabdruck (SHA-256) über den fachlichen Inhalt, den Gremia.SBV bei jeder Änderung in die Protokollkette aufnimmt. Der Nachweis zeigt keine Inhalte von Notizen oder Dokumenten und keine Lesezugriffe. **Ohne Fingerabdruck** bedeutet: Der Datensatz stammt aus der Zeit vor Einführung des Fingerabdrucks oder wurde unverändert aus einer Übergabe übernommen; ab seiner nächsten Änderung wird er abgedeckt.
+
+Der Nachweis belegt, dass die Dokumentation seit ihrer Erfassung nicht verändert wurde. Ob ihr Inhalt zutrifft, beurteilt weiterhin das Gericht.
+
 ## Abschluss
 
 Schließe eine Fallakte nicht nur technisch, sondern fachlich ab. Ein guter Abschlussvermerk beantwortet:

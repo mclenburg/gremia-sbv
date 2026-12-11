@@ -1,5 +1,5 @@
 import { IPC_CHANNELS, registerIpcHandler } from './ipcHandler.js';
-import type { IpcMain } from 'electron';
+import { dialog, type IpcMain } from 'electron';
 import { evaluateDatabaseIntegrity } from '../../services/databaseIntegrityService.js';
 import type { SecurityService } from '../../services/securityService.js';
 import type { ApplicationServices } from '../applicationServices.js';
@@ -96,6 +96,18 @@ export function registerComplianceIpc(ipcMain: IpcMain, security: SecurityServic
   registerIpcHandler(ipcMain, IPC_CHANNELS.complianceAuditChainStatus, async () =>
     services.auditLog().verifyChain(),
   );
+
+  registerIpcHandler(ipcMain, IPC_CHANNELS.complianceAuditChainAnchorExport, async () => {
+    const result = await dialog.showSaveDialog({
+      title: "Kettenstand des Protokolls festhalten",
+      defaultPath: "gremia-sbv-kettenstand.pdf",
+      buttonLabel: "Kettenstand speichern",
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (result.canceled || !result.filePath) return { exported: false };
+    const anchor = await services.auditChainAnchor().exportPdf(result.filePath);
+    return { exported: true, sequence: anchor.sequence, entryHash: anchor.entryHash, recordedAt: anchor.recordedAt };
+  });
 
   registerIpcHandler(ipcMain, IPC_CHANNELS.complianceDatabaseIntegrityStatus, async () =>
     evaluateDatabaseIntegrity(security.getActiveDatabase()),
