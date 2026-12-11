@@ -133,7 +133,7 @@ Ein bereits erzeugter, anonymisierter Tätigkeitsbericht kann übergeben werden,
 
 ### Ablauf
 
-1. Prüfe offene Fallakten, Fristen, Datenschutzaufträge und Wahlakten.
+1. Prüfe offene Fallakten, Fristen, Datenschutzaufträge und Wahlakten. Halte im Compliance-Center den Kettenstand fest, damit deine bisherige Dokumentation auch nach der Übergabe belegbar bleibt; die Checkliste erinnert daran.
 2. Öffne im Bereich **Übergaben** das Register **Amtsübergabe**.
 3. Wähle alle erforderlichen Fallakten aus. Bei größeren Beständen filterst du gezielt; die Auswahl zeigt nur eine begrenzte Trefferliste und eine separate Zusammenfassung der ausgewählten Akten.
 4. Prüfe die angezeigten Anzahlen für Vorlagen, Aufbewahrungsregeln, Wahlakten, Wahldokumente und Datenschutzaufträge.

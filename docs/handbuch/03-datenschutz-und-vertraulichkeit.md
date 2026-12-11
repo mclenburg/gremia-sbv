@@ -66,7 +66,7 @@ Gremia.SBV verkettet alle protokollierten Vorgänge über Prüfwerte. Wer die Da
 
 1. Im Compliance-Center **Kettenstand festhalten** wählen und das PDF speichern.
 2. Das Blatt ausdrucken und zu den SBV-Unterlagen nehmen oder an ein eigenes Postfach senden. Es enthält keine personenbezogenen Daten.
-3. Empfohlen: etwa monatlich und vor jeder Amtsübergabe.
+3. Empfohlen: etwa monatlich und vor jeder Amtsübergabe. Das Dashboard erinnert, wenn Änderungen seit über 30 Tagen nicht durch einen festgehaltenen Stand abgedeckt sind; die Checkliste der Amtsübergabe weist ebenfalls darauf hin.
 
 Jeder spätere Nachweis zur Fallakte listet die festgehaltenen Stände mit Eintrag und Prüfwert. Stimmen sie mit dem Ausdruck überein, wurde das Protokoll seitdem nicht neu aufgebaut. Zeigt die Protokollkette Auffälligkeiten, hält Gremia.SBV keinen neuen Stand fest.
 

@@ -328,3 +328,16 @@ export interface UpdateComplianceIncidentInput {
 export type AuditChainAnchorExportResult =
   | { exported: false }
   | { exported: true; sequence: number; entryHash: string; recordedAt: string };
+
+export interface MaintenanceReminder {
+  /** Zeitpunkt der letzten Sicherung bzw. des letzten festgehaltenen Kettenstands. */
+  lastAt?: string;
+  /** Fachliche Änderungen seither. */
+  uncoveredChanges: number;
+  due: boolean;
+}
+
+export interface MaintenanceReminders {
+  backup: MaintenanceReminder;
+  chainAnchor: MaintenanceReminder;
+}

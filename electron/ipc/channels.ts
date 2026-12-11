@@ -81,6 +81,7 @@ export const IPC_CHANNELS = Object.freeze({
   casesSearchDetail: "cases:search-detail",
   complianceAuditChainStatus: "compliance:audit-chain-status",
   complianceAuditChainAnchorExport: "compliance:audit-chain-anchor:export",
+  complianceMaintenanceReminders: "compliance:maintenance-reminders",
   complianceDatabaseIntegrityStatus: "compliance:database-integrity-status",
   complianceDsarPrefill: "compliance:dsar-prefill",
   complianceIncidentsCreate: "compliance:incidents:create",

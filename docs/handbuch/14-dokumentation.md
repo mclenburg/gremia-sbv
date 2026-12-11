@@ -94,6 +94,8 @@ Aus einem Protokoll können Wiedervorlagen entstehen. Tätigkeiten lassen sich e
 
 Unter **Arbeitgeberpflichten** kannst du periodische Prüfvorgänge für ein Prüf- oder Berichtsjahr anlegen und nachhalten. Die Anwendung unterstützt die Dokumentation von Unterlagenanforderung, Eingang, Prüfung, Feststellung, Folgeaktion, Wiedervorlage und Nachweisen.
 
+Die Jahresprüfung für das abgelaufene Kalenderjahr legt Gremia.SBV beim Entsperren selbst an, einschließlich der Frist zum 31.03. für die Anzeige nach § 163 Abs. 2 SGB IX, von der die SBV eine Durchschrift erhält. Wurde die Anwendung erst nach diesem Stichtag in Betrieb genommen, entsteht für das Vorjahr keine nachträglich überfällige Frist; die Prüfung kannst du dann bei Bedarf von Hand anlegen.
+
 Daneben kann der Stand zum **Inklusionsbeauftragten** dokumentiert werden, einschließlich Bestellung und dokumentierter Benennungen gegenüber den vorgesehenen Stellen.
 
 ## Inklusionsvereinbarung

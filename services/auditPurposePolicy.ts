@@ -131,6 +131,7 @@ const STATIC_AUDIT_PURPOSES = [
   "Tresor per Recovery-Key entsperrt",
   "Übertragenes PDF fachlich mit dem SBV-Gremium verknüpfen",
   "Vertretungsrückgabe in Datensatz übernommen",
+  "Verschlüsselte Sicherung erstellt",
   "Volltextsuche in personenbezogenen Falldaten",
   "Audit-Kettenstand festgehalten",
   "Von der SBV ausgelöste Freigabe widerrufen",

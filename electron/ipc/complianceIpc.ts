@@ -109,6 +109,10 @@ export function registerComplianceIpc(ipcMain: IpcMain, security: SecurityServic
     return { exported: true, sequence: anchor.sequence, entryHash: anchor.entryHash, recordedAt: anchor.recordedAt };
   });
 
+  registerIpcHandler(ipcMain, IPC_CHANNELS.complianceMaintenanceReminders, async () =>
+    services.maintenanceReminders().status(),
+  );
+
   registerIpcHandler(ipcMain, IPC_CHANNELS.complianceDatabaseIntegrityStatus, async () =>
     evaluateDatabaseIntegrity(security.getActiveDatabase()),
   );

@@ -6,6 +6,10 @@ Das Personenverzeichnis hilft, wiederkehrende Beratung und Fallakten eindeutig z
 
 Erfasse nur Angaben, die du für die SBV-Arbeit brauchst. Häufig reichen Name, organisatorische Zuordnung und ein datensparsamer Hinweis zur Erreichbarkeit.
 
+## Befristeter Status
+
+Ist ein Schwerbehinderten- oder Gleichstellungsstatus befristet, trage das Ende unter **Status gültig bis** ein. Gremia.SBV prüft den Ablauf bei jedem Entsperren selbst: 30 Tage vorher entsteht eine Frist zur Verlängerung, nach Ablauf eine Datenschutzprüfung für die verknüpften Fallakten. Die Schaltfläche zur Statusprüfung in der Personenansicht brauchst du nur noch, wenn du sofort neu prüfen willst.
+
 ## Beschäftigungsquote
 
 Unter **Einstellungen → Allgemein → Unternehmensgröße** kannst du die Zahl der maßgeblichen Arbeitsplätze nach §§ 156–157 SGB IX eintragen. Ausbildungsplätze und weitere gesetzliche Ausnahmen gehören nicht in diese Zahl. Ohne Eintrag wird die Kachel **Beschäftigungsquote** in der Personenliste nicht angezeigt. Du kannst die Angabe jederzeit entfernen, indem du das Feld leer speicherst.

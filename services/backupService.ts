@@ -10,7 +10,10 @@ import { atomicWriteFileSync } from './secureFileOperations.js';
 import { OWNER_ONLY_FILE_MODE } from './secureFilePermissions.js';
 import { gunzipBackupPayload, MAX_BACKUP_PAYLOAD_BYTES, readBoundedBackupEnvelope } from './backupPayloadDecompression.js';
 import { safePublicBackupError } from './backupPublicError.js';
+import { PersonalDataAuditLogService } from './auditLogService.js';
 import { buildBackupPrivacyWarnings, LEGACY_BACKUP_KDF_WARNING } from './backupWarnings.js';
+
+export const BACKUP_CREATED_AUDIT_PURPOSE = 'Verschlüsselte Sicherung erstellt';
 export { safePublicBackupError } from './backupPublicError.js';
 
 export interface BackupFileOperations {
@@ -282,6 +285,7 @@ export class BackupService {
 
       this.fileOperations.atomicWriteFileSync(targetFilePath, `${JSON.stringify(envelope, null, 2)}\n`);
       safeDestroyBuffer(key);
+      const recordingWarning = this.recordBackupCreated();
 
       return {
         ok: true,
@@ -290,10 +294,26 @@ export class BackupService {
         createdAt,
         fileCount: files.length,
         totalBytes: files.reduce((sum, file) => sum + file.sizeBytes, 0),
-        warnings: buildBackupPrivacyWarnings(files)
+        warnings: [...buildBackupPrivacyWarnings(files), ...(recordingWarning ? [recordingWarning] : [])]
       };
     } catch (error) {
       return { ok: false, error: safePublicBackupError(error), warnings: [] };
+    }
+  }
+
+  /**
+   * Hält die Sicherung im Protokoll fest (Grundlage der Sicherungserinnerung).
+   * Die Sicherungsdatei ist zu diesem Zeitpunkt bereits vollständig geschrieben;
+   * scheitert nur der Protokolleintrag, wird das sichtbar gemeldet statt die Sicherung zu verwerfen.
+   */
+  private recordBackupCreated(): string | undefined {
+    try {
+      new PersonalDataAuditLogService(this.security.getActiveDatabase()).append({
+        action: 'backup', subjectType: 'vault_backup', purpose: BACKUP_CREATED_AUDIT_PURPOSE,
+      });
+      return undefined;
+    } catch {
+      return 'Die Sicherung wurde erstellt, konnte aber nicht im Protokoll vermerkt werden. Die Sicherungserinnerung berücksichtigt sie deshalb nicht.';
     }
   }
 

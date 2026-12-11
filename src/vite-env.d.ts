@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { AuditChainAnchorExportResult, ComplianceAuditChainStatus, ComplianceDatabaseIntegrityStatus, ComplianceIncidentRecord, ComplianceSelfCheckResult, CreateComplianceIncidentInput, DataSubjectAccessPrefill, DataSubjectAccessRequestInput, UpdateComplianceIncidentInput } from "./domain/models/compliance.model";
+import type { AuditChainAnchorExportResult, MaintenanceReminders, ComplianceAuditChainStatus, ComplianceDatabaseIntegrityStatus, ComplianceIncidentRecord, ComplianceSelfCheckResult, CreateComplianceIncidentInput, DataSubjectAccessPrefill, DataSubjectAccessRequestInput, UpdateComplianceIncidentInput } from "./domain/models/compliance.model";
 
 import type { CaseDocumentRecord } from "./domain/models/case-document.model";
 import type { UnifiedSearchDetail, UnifiedSearchPage, UnifiedSearchQuery } from './domain/models/unified-search.model';
@@ -461,6 +461,7 @@ declare global {
       compliance: {
         auditChainStatus(): Promise<ComplianceAuditChainStatus>;
         exportAuditChainAnchor(): Promise<AuditChainAnchorExportResult>;
+        maintenanceReminders(): Promise<MaintenanceReminders>;
         databaseIntegrityStatus(): Promise<ComplianceDatabaseIntegrityStatus>;
         prefillDsar(input: DataSubjectAccessRequestInput): Promise<DataSubjectAccessPrefill>;
         selfCheck(): Promise<ComplianceSelfCheckResult>;

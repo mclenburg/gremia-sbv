@@ -181,6 +181,21 @@ describe('backup service behavior', () => {
   });
 
 
+  it('meldet eine erstellte, aber nicht protokollierte Sicherung sichtbar statt sie zu verwerfen', async () => {
+    const dataDir = tempDir('gremia-sbv-backup-unlogged-data-');
+    const outDir = tempDir('gremia-sbv-backup-unlogged-out-');
+    createdDirs.push(dataDir, outDir);
+    writeMinimalVault(dataDir);
+    const target = path.join(outDir, 'unlogged.gsbvbackup');
+
+    // Der Stub kann keine Protokolleinträge schreiben.
+    const result = await new BackupService(createSecurityStub(dataDir) as never).createBackup(target, PASSPHRASE);
+
+    expect(result.ok).toBe(true);
+    expect(result.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/nicht im Protokoll vermerkt/)]));
+    expect((await new BackupService(createSecurityStub(dataDir) as never).inspectBackup(target, PASSPHRASE)).ok).toBe(true);
+  });
+
   it('lässt während einer laufenden Sicherung keine Wiederherstellung zu und gibt die Sperre danach wieder frei', async () => {
     const dataDir = tempDir('gremia-sbv-backup-exclusive-data-');
     const outDir = tempDir('gremia-sbv-backup-exclusive-out-');

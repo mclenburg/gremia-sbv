@@ -16,6 +16,8 @@ Ein gutes Backup ist:
 
 Ein Backup, das nie zurückgespielt wurde, ist nur eine Hoffnung.
 
+Gremia.SBV vermerkt jede Sicherung im Protokoll. Liegt die älteste noch nicht gesicherte Änderung zwei Wochen zurück, erinnert das Dashboard mit der Kachel **Sicherung erstellen**. Die Sicherung selbst legst du unter **Einstellungen › Sicherheit** an.
+
 ## Speicherort
 
 Nutze sichere Speicherorte. Vermeide unverschlüsselte Cloud-Ordner, gemeinsam genutzte Netzlaufwerke ohne klare Berechtigung oder private USB-Sticks ohne Schutzkonzept.

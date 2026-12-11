@@ -6,6 +6,7 @@ import type {
 } from '../src/domain/models/case-handover.model.js';
 import type { DatabaseAdapter } from './databaseService.js';
 import { officeHandoverScope, type PackagePayload } from './caseHandoverSupport.js';
+import { MaintenanceReminderService } from './maintenanceReminderService.js';
 
 type CountRow = { value: number };
 
@@ -169,6 +170,8 @@ export class CaseHandoverChecklistService {
       }));
     }
 
+    if (packageType === 'office_handover') items.push(this.buildChainAnchorItem());
+
     if (packageType === 'return_delta') {
       items.push(item({
         id: 'return_delta_scope',
@@ -179,6 +182,27 @@ export class CaseHandoverChecklistService {
       }));
     }
     return items;
+  }
+
+  /** Vor der Amtsübergabe sollte der Protokollstand außerhalb der Anwendung festgehalten werden. */
+  private buildChainAnchorItem(): CaseHandoverChecklistItem {
+    const { uncoveredChanges } = new MaintenanceReminderService(this.database).status().chainAnchor;
+    if (uncoveredChanges > 0) {
+      return item({
+        id: 'chain_anchor',
+        label: 'Kettenstand vor der Übergabe festhalten',
+        description: 'Seit dem letzten festgehaltenen Kettenstand gibt es Änderungen. Im Compliance-Center „Kettenstand festhalten“ wählen und das Blatt zu den Amtsunterlagen nehmen, damit die bisherige Dokumentation auch nach der Übergabe belegbar bleibt.',
+        state: 'attention',
+        requiresAcknowledgement: false,
+      });
+    }
+    return item({
+      id: 'chain_anchor',
+      label: 'Kettenstand ist festgehalten',
+      description: 'Der aktuelle Stand des Protokolls ist außerhalb der Anwendung festgehalten.',
+      state: 'ready',
+      requiresAcknowledgement: false,
+    });
   }
 
   assertConfirmed(input: {

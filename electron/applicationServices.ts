@@ -2,6 +2,7 @@ import { ActivityJournalPreferenceService, ActivityJournalService, PersonalDataA
 import { TextEntityReferenceService } from '../services/textEntityReferenceService.js';
 import { CaseEvidenceReportService } from '../services/caseEvidenceReportService.js';
 import { AuditChainAnchorService } from '../services/auditChainAnchorService.js';
+import { MaintenanceReminderService } from '../services/maintenanceReminderService.js';
 import { UnifiedSearchIndexService } from '../services/search/unifiedSearchIndexService.js';
 import { VacationV5ReturnFileService } from '../services/vacationV5ReturnFileService.js';
 import { VacationV5FileService } from '../services/vacationV5FileService.js';
@@ -69,6 +70,8 @@ export class ApplicationServices {
     this.databaseService('caseEvidence', (database) => new CaseEvidenceReportService(database));
   auditChainAnchor = (): AuditChainAnchorService =>
     this.databaseService('auditChainAnchor', (database) => new AuditChainAnchorService(database));
+  maintenanceReminders = (): MaintenanceReminderService =>
+    this.databaseService('maintenanceReminders', (database) => new MaintenanceReminderService(database));
   lifecycleAudit = (): MeasureLifecycleAuditService =>
     this.databaseService('lifecycleAudit', (database) => new MeasureLifecycleAuditService(database, this.auditLog()));
   searchIndex = (): SearchIndexService =>
