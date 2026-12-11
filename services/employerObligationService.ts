@@ -112,6 +112,23 @@ export class EmployerObligationService {
     });
   }
 
+  /**
+   * Legt nach dem Entsperren die Jahresprüfung für das abgelaufene Kalenderjahr an
+   * (Anzeige nach § 163 Abs. 2 SGB IX bis 31.03.). Wurde die Anwendung erst nach
+   * diesem Stichtag in Betrieb genommen, entsteht keine nachträglich überfällige Pflichtfrist.
+   */
+  ensureReportingYear(now = new Date()): { periodYear: number; ensured: boolean } {
+    const periodYear = now.getUTCFullYear() - 1;
+    const firstUse = this.database
+      .prepare<{ value: string | null }>('SELECT MIN(occurred_at) AS value FROM personal_data_audit_log')
+      .get()?.value ?? now.toISOString();
+    if (new Date(firstUse).getTime() > new Date(annualReportDueAt(periodYear)).getTime()) {
+      return { periodYear, ensured: false };
+    }
+    this.ensureAnnual(periodYear);
+    return { periodYear, ensured: true };
+  }
+
   save(input: SaveEmployerObligationReviewInput): EmployerObligationReviewRecord {
     return new DatabaseUnitOfWork(this.database).run(() => {
       const existing = input.id
