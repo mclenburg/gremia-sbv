@@ -31,3 +31,6 @@ release/
 /companion-app/android/**/*.jks
 /companion-app/android/**/*.keystore
 /companion-app/android/**/build/
+
+# Generiertes Prospekt (scripts/generate-brochure.cjs)
+/Gremia_SBV_Prospekt.pdf
