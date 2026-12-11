@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHash, randomBytes, scrypt } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import type { SecurityService } from './securityService.js';
 import type { BackupFileSummary, BackupInspectionResult, BackupOperationResult } from '../src/domain/models/backup.model.js';
@@ -116,10 +116,16 @@ function safeDestroyBuffer(buffer?: Buffer): void {
   }
 }
 
-function deriveBackupKey(passphrase: string, saltHex: string, params?: ScryptKdfParams): Buffer {
+const BACKUP_BUSY_ERROR = 'Es läuft bereits eine Sicherung oder Wiederherstellung. Bitte warte, bis sie abgeschlossen ist.';
+
+/** Leitet den Sicherungsschlüssel im libuv-Threadpool ab, damit die teure Ableitung den Main-Prozess nicht blockiert. */
+async function deriveBackupKey(passphrase: string, saltHex: string, params?: ScryptKdfParams): Promise<Buffer> {
   const salt = Buffer.from(saltHex, 'hex');
   try {
-    return scryptSync(`gremia-sbv-backup-v1:${passphrase}`, salt, 32, normalizeBackupKdfParams(params));
+    const effective = normalizeBackupKdfParams(params);
+    return await new Promise<Buffer>((resolve, reject) => {
+      scrypt(`gremia-sbv-backup-v1:${passphrase}`, salt, 32, effective, (error, key) => (error ? reject(error) : resolve(key)));
+    });
   } finally {
     safeDestroyBuffer(salt);
   }
@@ -196,7 +202,24 @@ export class BackupService {
     private readonly fileOperations: BackupFileOperations = DEFAULT_BACKUP_FILE_OPERATIONS,
   ) {}
 
-  createBackup(targetFilePath: string, passphrase: string): BackupOperationResult {
+  private operationInFlight = false;
+
+  /** Sicherung und Wiederherstellung laufen nie gleichzeitig, auch nicht während der asynchronen Schlüsselableitung. */
+  private async exclusive<T>(busy: T, operation: () => Promise<T>): Promise<T> {
+    if (this.operationInFlight) return busy;
+    this.operationInFlight = true;
+    try {
+      return await operation();
+    } finally {
+      this.operationInFlight = false;
+    }
+  }
+
+  createBackup(targetFilePath: string, passphrase: string): Promise<BackupOperationResult> {
+    return this.exclusive({ ok: false, error: BACKUP_BUSY_ERROR, warnings: [] }, () => this.performCreateBackup(targetFilePath, passphrase));
+  }
+
+  private async performCreateBackup(targetFilePath: string, passphrase: string): Promise<BackupOperationResult> {
     try {
       assertPassphrase(passphrase);
       this.security.checkpointAuditIntegrityForBackup();
@@ -237,7 +260,7 @@ export class BackupService {
       const payloadBuffer = gzipSync(Buffer.from(payloadJson, 'utf8'));
       const salt = randomBytes(16).toString('hex');
       const iv = randomBytes(12);
-      const key = deriveBackupKey(passphrase, salt, CURRENT_BACKUP_SCRYPT_PARAMS);
+      const key = await deriveBackupKey(passphrase, salt, CURRENT_BACKUP_SCRYPT_PARAMS);
       const cipher = createCipheriv('aes-256-gcm', key, iv);
       cipher.setAAD(Buffer.from(`${BACKUP_FORMAT}:${BACKUP_VERSION}`, 'utf8'));
       const ciphertext = Buffer.concat([cipher.update(payloadBuffer), cipher.final()]);
@@ -274,9 +297,9 @@ export class BackupService {
     }
   }
 
-  inspectBackup(filePath: string, passphrase: string): BackupInspectionResult {
+  async inspectBackup(filePath: string, passphrase: string): Promise<BackupInspectionResult> {
     try {
-      const { payload, legacyKdf } = this.readBackupPayload(filePath, passphrase);
+      const { payload, legacyKdf } = await this.readBackupPayload(filePath, passphrase);
       this.verifyPayload(payload);
       return {
         ok: true,
@@ -302,12 +325,19 @@ export class BackupService {
     }
   }
 
-  restoreBackup(filePath: string, passphrase: string, confirmation: string): BackupOperationResult {
+  restoreBackup(filePath: string, passphrase: string, confirmation: string): Promise<BackupOperationResult> {
+    return this.exclusive(
+      { ok: false, filePath, fileName: path.basename(filePath), error: BACKUP_BUSY_ERROR, warnings: [] },
+      () => this.performRestoreBackup(filePath, passphrase, confirmation),
+    );
+  }
+
+  private async performRestoreBackup(filePath: string, passphrase: string, confirmation: string): Promise<BackupOperationResult> {
     let stagingDir: string | undefined;
     let backupOfCurrent: string | undefined;
     try {
       if (confirmation !== RESTORE_CONFIRMATION) throw new Error(`Bitte exakt „${RESTORE_CONFIRMATION}“ eingeben.`);
-      const { payload, legacyKdf } = this.readBackupPayload(filePath, passphrase);
+      const { payload, legacyKdf } = await this.readBackupPayload(filePath, passphrase);
       this.verifyPayload(payload);
 
       const dataDir = this.security.getDataDirectory();
@@ -363,7 +393,7 @@ export class BackupService {
     return path.join(backupsDir, safeBackupFileName());
   }
 
-  private readBackupPayload(filePath: string, passphrase: string): ReadBackupResult {
+  private async readBackupPayload(filePath: string, passphrase: string): Promise<ReadBackupResult> {
     assertPassphrase(passphrase);
     let envelope: BackupEnvelope;
     try { envelope = JSON.parse(readBoundedBackupEnvelope(filePath)) as BackupEnvelope; }
@@ -373,7 +403,7 @@ export class BackupService {
     if (envelope.salt.length !== 32 || envelope.iv.length !== 24 || envelope.tag.length !== 32 || typeof envelope.payload !== 'string' || envelope.payload.length === 0) throw new Error('Der Backup-Umschlag ist unvollständig.');
     assertCanonicalBase64(envelope.payload, 'Der Backup-Umschlag');
 
-    const key = deriveBackupKey(passphrase, envelope.salt, envelope.kdfParams);
+    const key = await deriveBackupKey(passphrase, envelope.salt, envelope.kdfParams);
     try {
       const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(envelope.iv, 'hex'));
       decipher.setAAD(Buffer.from(`${BACKUP_FORMAT}:${BACKUP_VERSION}`, 'utf8'));

@@ -7,7 +7,7 @@ import { BackupService } from '../../../services/backupService';
 const PASSPHRASE = 'Wahlakte-und-Amtsarbeit-Backup-2026!';
 
 describe('backup roundtrip for schema 0051 vault contents', () => {
-  it('restores the complete opaque vault and office document containers byte-for-byte', () => {
+  it('restores the complete opaque vault and office document containers byte-for-byte', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'gremia-0051-backup-'));
     const dataDir = path.join(root, 'data');
     mkdirSync(path.join(dataDir, 'documents', 'office', 'election'), { recursive: true });
@@ -24,10 +24,10 @@ describe('backup roundtrip for schema 0051 vault contents', () => {
     const backup = path.join(root, 'archive.gsbvbackup');
     const service = new BackupService(security as never);
     try {
-      expect(service.createBackup(backup, PASSPHRASE).ok).toBe(true);
+      expect((await service.createBackup(backup, PASSPHRASE)).ok).toBe(true);
       writeFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'changed');
       rmSync(path.join(dataDir, 'documents'), { recursive: true, force: true });
-      expect(service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN').ok).toBe(true);
+      expect((await service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN')).ok).toBe(true);
       expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'))).toEqual(vaultBytes);
       expect(readFileSync(path.join(dataDir, 'documents', 'office', 'election', 'archive.gsbvdoc'))).toEqual(documentBytes);
     } finally {

@@ -30,13 +30,13 @@ describe('begrenzte Backup-Dekompression', () => {
     expect(gunzipBackupPayload(compressed, 64 * 1024)).toHaveLength(64 * 1024);
   });
 
-  it('liest übergroße Backup-Hüllen nicht in den Speicher', () => {
+  it('liest übergroße Backup-Hüllen nicht in den Speicher', async () => {
     const dir = tempDir('gremia-sbv-backup-bound-');
     try {
       const file = path.join(dir, 'oversized.gsbvbackup');
       writeFileSync(file, '');
       truncateSync(file, MAX_BACKUP_ENVELOPE_BYTES + 1);
-      const result = new BackupService(createSecurityStub(dir) as never).inspectBackup(file, PASSPHRASE);
+      const result = await new BackupService(createSecurityStub(dir) as never).inspectBackup(file, PASSPHRASE);
       expect(result.ok).toBe(false);
       expect(result.error).toMatch(/zulässige Größe/);
     } finally {
@@ -154,20 +154,20 @@ describe('backup service behavior', () => {
     }
   });
 
-  it('creates encrypted backups with current scrypt parameters and excludes tmp/nested backup files', () => {
+  it('creates encrypted backups with current scrypt parameters and excludes tmp/nested backup files', async () => {
     const dataDir = tempDir('gremia-sbv-backup-data-');
     const outDir = tempDir('gremia-sbv-backup-out-');
     createdDirs.push(dataDir, outDir);
     writeMinimalVault(dataDir);
 
     const target = path.join(outDir, 'current.gsbvbackup');
-    const result = new BackupService(createSecurityStub(dataDir) as never).createBackup(target, PASSPHRASE);
+    const result = await new BackupService(createSecurityStub(dataDir) as never).createBackup(target, PASSPHRASE);
     const envelope = JSON.parse(readFileSync(target, 'utf8'));
 
     expect(result.ok).toBe(true);
     expect(envelope.kdfParams).toEqual(CURRENT_BACKUP_SCRYPT_PARAMS);
     expect(envelope.kdfParams.N).toBeGreaterThanOrEqual(131072);
-    const inspected = new BackupService(createSecurityStub(dataDir) as never).inspectBackup(target, PASSPHRASE);
+    const inspected = await new BackupService(createSecurityStub(dataDir) as never).inspectBackup(target, PASSPHRASE);
     expect(inspected.ok).toBe(true);
     expect(inspected.warnings).not.toEqual(expect.arrayContaining([expect.stringMatching(/älterer Schlüsselableitung/)]));
     expect(inspected.files?.map((file) => file.relativePath)).toEqual(expect.arrayContaining([
@@ -181,7 +181,24 @@ describe('backup service behavior', () => {
   });
 
 
-  it('preserves activity journal and participation violation domain payloads during backup and restore', () => {
+  it('lässt während einer laufenden Sicherung keine Wiederherstellung zu und gibt die Sperre danach wieder frei', async () => {
+    const dataDir = tempDir('gremia-sbv-backup-exclusive-data-');
+    const outDir = tempDir('gremia-sbv-backup-exclusive-out-');
+    createdDirs.push(dataDir, outDir);
+    writeMinimalVault(dataDir);
+    const target = path.join(outDir, 'exclusive.gsbvbackup');
+    const service = new BackupService(createSecurityStub(dataDir) as never);
+
+    const running = service.createBackup(target, PASSPHRASE);
+    const concurrent = await service.restoreBackup(target, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+    expect(concurrent).toMatchObject({ ok: false, error: expect.stringContaining('bereits eine Sicherung') });
+    expect((await running).ok).toBe(true);
+
+    expect((await service.inspectBackup(target, PASSPHRASE)).ok).toBe(true);
+    expect((await service.createBackup(path.join(outDir, 'next.gsbvbackup'), PASSPHRASE)).ok).toBe(true);
+  });
+
+  it('preserves activity journal and participation violation domain payloads during backup and restore', async () => {
     const dataDir = tempDir('gremia-sbv-backup-domain-data-');
     const outDir = tempDir('gremia-sbv-backup-domain-out-');
     createdDirs.push(dataDir, outDir);
@@ -193,17 +210,17 @@ describe('backup service behavior', () => {
 
     const target = path.join(outDir, 'domain.gsbvbackup');
     const service = new BackupService(createSecurityStub(dataDir) as never);
-    expect(service.createBackup(target, PASSPHRASE).ok).toBe(true);
+    expect((await service.createBackup(target, PASSPHRASE)).ok).toBe(true);
 
     rmSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), { force: true });
     rmSync(path.join(dataDir, 'documents'), { recursive: true, force: true });
-    expect(service.restoreBackup(target, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN').ok).toBe(true);
+    expect((await service.restoreBackup(target, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN')).ok).toBe(true);
 
     expect(readFileSync(vaultPath)).toEqual(originalVault);
     expect(readFileSync(documentPath)).toEqual(originalDocument);
   });
 
-  it('restores legacy backups that do not contain explicit kdfParams', () => {
+  it('restores legacy backups that do not contain explicit kdfParams', async () => {
     const dataDir = tempDir('gremia-sbv-restore-data-');
     const outDir = tempDir('gremia-sbv-restore-out-');
     createdDirs.push(dataDir, outDir);
@@ -216,12 +233,12 @@ describe('backup service behavior', () => {
     ]);
 
     const service = new BackupService(createSecurityStub(dataDir) as never);
-    const inspected = service.inspectBackup(legacyFile, PASSPHRASE);
+    const inspected = await service.inspectBackup(legacyFile, PASSPHRASE);
     expect(inspected.ok).toBe(true);
     expect(inspected.fileCount).toBe(3);
     expect(inspected.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/älterer Schlüsselableitung/)]));
 
-    const restored = service.restoreBackup(legacyFile, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+    const restored = await service.restoreBackup(legacyFile, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
     expect(restored.ok).toBe(true);
     expect(restored.warnings).toEqual(expect.arrayContaining([expect.stringMatching(/älterer Schlüsselableitung/)]));
     expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8')).toBe('legacy-vault');
@@ -231,7 +248,7 @@ describe('backup service behavior', () => {
     expect(existsSync(path.join(dataDir, 'backups'))).toBe(true);
   });
 
-  it('rejects restore with wrong confirmation or too short passphrase', () => {
+  it('rejects restore with wrong confirmation or too short passphrase', async () => {
     const dataDir = tempDir('gremia-sbv-restore-negative-');
     const outDir = tempDir('gremia-sbv-restore-negative-out-');
     createdDirs.push(dataDir, outDir);
@@ -244,8 +261,8 @@ describe('backup service behavior', () => {
     ]);
 
     const service = new BackupService(createSecurityStub(dataDir) as never);
-    expect(service.restoreBackup(legacyFile, PASSPHRASE, 'ja').ok).toBe(false);
-    expect(service.inspectBackup(legacyFile, 'kurz').ok).toBe(false);
+    expect((await service.restoreBackup(legacyFile, PASSPHRASE, 'ja')).ok).toBe(false);
+    expect((await service.inspectBackup(legacyFile, 'kurz')).ok).toBe(false);
   });
 });
 
@@ -255,7 +272,7 @@ describe('backup manipulation and rollback hardening', () => {
     for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
   });
 
-  it('rejects malformed envelopes and abusive KDF parameters before key derivation', () => {
+  it('rejects malformed envelopes and abusive KDF parameters before key derivation', async () => {
     const dataDir = tempDir('gremia-sbv-backup-envelope-');
     const outDir = tempDir('gremia-sbv-backup-envelope-out-');
     dirs.push(dataDir, outDir);
@@ -263,17 +280,17 @@ describe('backup manipulation and rollback hardening', () => {
     const service = new BackupService(createSecurityStub(dataDir) as never);
     const malformed = path.join(outDir, 'malformed.gsbvbackup');
     writeFileSync(malformed, '{broken');
-    expect(service.inspectBackup(malformed, PASSPHRASE).error).toContain('gültiges JSON');
+    expect((await service.inspectBackup(malformed, PASSPHRASE)).error).toContain('gültiges JSON');
 
     const valid = path.join(outDir, 'valid.gsbvbackup');
-    expect(service.createBackup(valid, PASSPHRASE).ok).toBe(true);
+    expect((await service.createBackup(valid, PASSPHRASE)).ok).toBe(true);
     const envelope = JSON.parse(readFileSync(valid, 'utf8')) as Record<string, unknown>;
     envelope.kdfParams = { N: 1073741824, r: 8, p: 1, maxmem: 2147483648 };
     writeFileSync(valid, JSON.stringify(envelope));
-    expect(service.inspectBackup(valid, PASSPHRASE).error).toContain('KDF-Parameter');
+    expect((await service.inspectBackup(valid, PASSPHRASE)).error).toContain('KDF-Parameter');
   });
 
-  it('rejects duplicate, traversing and incomplete file manifests without changing the current vault', () => {
+  it('rejects duplicate, traversing and incomplete file manifests without changing the current vault', async () => {
     const variants = [
       [
         { relativePath: 'gremia-sbv.vault.sqlite', content: 'one' },
@@ -301,7 +318,7 @@ describe('backup manipulation and rollback hardening', () => {
       const file = path.join(outDir, `invalid-${index}.gsbvbackup`);
       createLegacyBackup(file, files);
       const service = new BackupService(createSecurityStub(dataDir) as never);
-      expect(service.restoreBackup(file, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN').ok).toBe(false);
+      expect((await service.restoreBackup(file, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN')).ok).toBe(false);
       expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8')).toBe(current);
       expect(readdirSync(path.dirname(dataDir)).filter((name) => name.includes('.restore-staging.'))).toEqual([]);
     }
@@ -319,14 +336,14 @@ describe('backup restore transactional failure completion', () => {
     return { atomicWriteFileSync, mkdirSync, renameSync, rmSync, writeFileSync };
   }
 
-  it('keeps the active vault unchanged when writing the staged document fails and cleans staging files', () => {
+  it('keeps the active vault unchanged when writing the staged document fails and cleans staging files', async () => {
     const dataDir = tempDir('gremia-sbv-restore-stage-failure-');
     const outDir = tempDir('gremia-sbv-restore-stage-failure-out-');
     dirs.push(dataDir, outDir);
     writeMinimalVault(dataDir);
     const backup = path.join(outDir, 'valid.gsbvbackup');
     const creator = new BackupService(createSecurityStub(dataDir) as never);
-    expect(creator.createBackup(backup, PASSPHRASE).ok).toBe(true);
+    expect((await creator.createBackup(backup, PASSPHRASE)).ok).toBe(true);
     const before = readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8');
     const base = defaultOperations();
     const operations: BackupFileOperations = {
@@ -336,20 +353,20 @@ describe('backup restore transactional failure completion', () => {
         return writeFileSync(file, data, options);
       },
     };
-    const result = new BackupService(createSecurityStub(dataDir) as never, operations).restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+    const result = await new BackupService(createSecurityStub(dataDir) as never, operations).restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
     expect(result.ok).toBe(false);
     expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8')).toBe(before);
     expect(readdirSync(path.dirname(dataDir)).filter((name) => name.includes('.restore-staging.'))).toEqual([]);
   });
 
-  it('restores the complete previous vault when activation of the staged restore fails', () => {
+  it('restores the complete previous vault when activation of the staged restore fails', async () => {
     const dataDir = tempDir('gremia-sbv-restore-rename-failure-');
     const outDir = tempDir('gremia-sbv-restore-rename-failure-out-');
     dirs.push(dataDir, outDir);
     writeMinimalVault(dataDir);
     const backup = path.join(outDir, 'valid.gsbvbackup');
     const creator = new BackupService(createSecurityStub(dataDir) as never);
-    expect(creator.createBackup(backup, PASSPHRASE).ok).toBe(true);
+    expect((await creator.createBackup(backup, PASSPHRASE)).ok).toBe(true);
     writeFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'current-vault');
     let renames = 0;
     const base = defaultOperations();
@@ -362,17 +379,17 @@ describe('backup restore transactional failure completion', () => {
       },
     };
     const service = new BackupService(createSecurityStub(dataDir) as never, operations);
-    const failed = service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+    const failed = await service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
     expect(failed.ok).toBe(false);
     expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8')).toBe('current-vault');
     expect(readdirSync(path.dirname(dataDir)).filter((name) => name.includes('.restore-staging.'))).toEqual([]);
 
-    const repeated = creator.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+    const repeated = await creator.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
     expect(repeated.ok).toBe(true);
     expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8')).toBe('vault');
   });
 
-  it('rejects manipulated authentication data and truncated encrypted payloads without changing the vault', () => {
+  it('rejects manipulated authentication data and truncated encrypted payloads without changing the vault', async () => {
     for (const mutation of ['tag', 'payload'] as const) {
       const dataDir = tempDir(`gremia-sbv-backup-${mutation}-`);
       const outDir = tempDir(`gremia-sbv-backup-${mutation}-out-`);
@@ -380,18 +397,18 @@ describe('backup restore transactional failure completion', () => {
       writeMinimalVault(dataDir);
       const backup = path.join(outDir, `${mutation}.gsbvbackup`);
       const service = new BackupService(createSecurityStub(dataDir) as never);
-      expect(service.createBackup(backup, PASSPHRASE).ok).toBe(true);
+      expect((await service.createBackup(backup, PASSPHRASE)).ok).toBe(true);
       const envelope = JSON.parse(readFileSync(backup, 'utf8')) as { tag: string; payload: string };
       if (mutation === 'tag') envelope.tag = '00'.repeat(16);
       else envelope.payload = envelope.payload.slice(0, Math.max(1, envelope.payload.length - 24));
       writeFileSync(backup, JSON.stringify(envelope));
       const before = readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8');
-      expect(service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN').ok).toBe(false);
+      expect((await service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN')).ok).toBe(false);
       expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8')).toBe(before);
     }
   });
 
-  it('rejects wrong hashes, declared sizes, invalid Base64 and future payload formats before restore', () => {
+  it('rejects wrong hashes, declared sizes, invalid Base64 and future payload formats before restore', async () => {
     const variants: Array<{ name: string; files: Array<{ relativePath: string; content: string; declaredSha256?: string; declaredSizeBytes?: number; contentBase64?: string }>; payloadVersion?: number }> = [
       {
         name: 'wrong-hash',
@@ -437,20 +454,20 @@ describe('backup restore transactional failure completion', () => {
       createLegacyBackup(backup, variant.files, variant.payloadVersion);
       const service = new BackupService(createSecurityStub(dataDir) as never);
       const before = readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8');
-      const result = service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+      const result = await service.restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
       expect(result.ok, variant.name).toBe(false);
       expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8'), variant.name).toBe(before);
     }
   });
 
-  it('keeps the active vault unchanged when writing the staged database fails', () => {
+  it('keeps the active vault unchanged when writing the staged database fails', async () => {
     const dataDir = tempDir('gremia-sbv-restore-db-failure-');
     const outDir = tempDir('gremia-sbv-restore-db-failure-out-');
     dirs.push(dataDir, outDir);
     writeMinimalVault(dataDir);
     const backup = path.join(outDir, 'valid.gsbvbackup');
     const creator = new BackupService(createSecurityStub(dataDir) as never);
-    expect(creator.createBackup(backup, PASSPHRASE).ok).toBe(true);
+    expect((await creator.createBackup(backup, PASSPHRASE)).ok).toBe(true);
     const base = defaultOperations();
     const operations: BackupFileOperations = {
       ...base,
@@ -460,7 +477,7 @@ describe('backup restore transactional failure completion', () => {
       },
     };
     const before = readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8');
-    const result = new BackupService(createSecurityStub(dataDir) as never, operations).restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+    const result = await new BackupService(createSecurityStub(dataDir) as never, operations).restoreBackup(backup, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
     expect(result.ok).toBe(false);
     expect(readFileSync(path.join(dataDir, 'gremia-sbv.vault.sqlite'), 'utf8')).toBe(before);
     expect(readdirSync(path.dirname(dataDir)).filter((name) => name.includes('.restore-staging.'))).toEqual([]);

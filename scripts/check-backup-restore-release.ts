@@ -63,7 +63,7 @@ function assertRestoredFile(dataDir: string, relativePath: string, expectedConte
   }
 }
 
-function main(): void {
+async function main(): Promise<void> {
   const root = mkdtempSync(path.join(tmpdir(), 'gremia-sbv-backup-restore-release-'));
   const longSegment = 'langer-pfad-'.repeat(9);
   const dataDir = path.join(root, 'Tresor mit Leerzeichen und Ümlauten', longSegment, 'vault');
@@ -77,10 +77,10 @@ function main(): void {
 
     const originalDocumentHash = sha256(readFileSync(path.join(dataDir, 'documents', 'case-42', 'attest.gsbvdoc')));
     const service = new BackupService(createSecurityStub(dataDir) as never);
-    const backup = service.createBackup(backupFile, PASSPHRASE);
+    const backup = await service.createBackup(backupFile, PASSPHRASE);
     if (!backup.ok) throw new Error(`Backup fehlgeschlagen: ${backup.error}`);
 
-    const inspection = service.inspectBackup(backupFile, PASSPHRASE);
+    const inspection = await service.inspectBackup(backupFile, PASSPHRASE);
     if (!inspection.ok) throw new Error(`Backup-Inspektion fehlgeschlagen: ${inspection.error}`);
     const paths = inspection.files?.map((file) => file.relativePath) ?? [];
     for (const required of ['gremia-sbv.vault.sqlite', 'security.json', 'vault-manifest.json', 'documents/case-42/attest.gsbvdoc', 'documents/generated/participation-violation.gsbvdoc']) {
@@ -94,7 +94,7 @@ function main(): void {
     rmSync(path.join(dataDir, 'documents'), { recursive: true, force: true });
     writeFileSync(path.join(dataDir, 'security.json'), JSON.stringify({ tampered: true }));
 
-    const restored = service.restoreBackup(backupFile, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
+    const restored = await service.restoreBackup(backupFile, PASSPHRASE, 'BACKUP WIEDERHERSTELLEN');
     if (!restored.ok) throw new Error(`Restore fehlgeschlagen: ${restored.error}`);
 
     assertRestoredFile(dataDir, 'gremia-sbv.vault.sqlite', RELEASE_DOMAIN_SENTINEL);
@@ -115,4 +115,7 @@ function main(): void {
   }
 }
 
-main();
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+});
