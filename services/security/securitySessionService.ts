@@ -12,6 +12,9 @@ import {
 } from "../tempFileService.js";
 import { VaultCredentialService } from './vaultCredentialService.js';
 import { RESET_CONFIRMATION } from './securitySupport.js';
+import { PersonalDataAuditLogService } from '../auditLogService.js';
+import { PERSONAL_DATA_AUDIT_GENESIS_HASH } from '../auditHashChain.js';
+import type { ComplianceAuditChainStatus } from '../../src/domain/models/compliance.model.js';
 
 export class SecuritySessionService extends VaultCredentialService {
   destroyLocalVault(confirmation: string): SecurityResult {
@@ -131,6 +134,40 @@ export class SecuritySessionService extends VaultCredentialService {
   getDataDirectory(): string {
       return this.dataDir;
     }
+
+  /**
+   * Status der Audit-Kette für Dashboard und Compliance-Center, ohne die ganze Kette
+   * bei jedem Aufruf erneut zu lesen: Beim Entsperren prüft der Tresor die vollständige
+   * Kette im Hintergrund; danach wird nur der seit dem geprüften Kopf hinzugekommene Teil
+   * nachgeprüft. Eine Auffälligkeit sperrt den Tresor wie bei der Hintergrundprüfung.
+   */
+  sessionAuditChainStatus(): ComplianceAuditChainStatus {
+    if (!this.unlocked) throw new Error('Tresor ist gesperrt; Audit-Integrität kann nicht geprüft werden.');
+    const audit = new PersonalDataAuditLogService(this.databaseService.active);
+    const verifiedHead = this.auditVerifiedHead;
+    if (this.auditIntegrityState !== 'verified' || !verifiedHead) {
+      const head = this.databaseService.active.prepare<{ sequence: number; entry_hash: string }>(
+        'SELECT sequence, entry_hash FROM personal_data_audit_log ORDER BY sequence DESC LIMIT 1',
+      ).get();
+      // Leerer Nachprüfbereich: liefert die Statusform, ohne vorzugeben, es sei bereits etwas geprüft.
+      const pending = audit.verifyTailFromCheckpoint(Number(head?.sequence ?? 0), head?.entry_hash ?? PERSONAL_DATA_AUDIT_GENESIS_HASH);
+      return { ...pending, verification: 'running' };
+    }
+    const tail = audit.verifyTailFromCheckpoint(verifiedHead.sequence, verifiedHead.entryHash);
+    if (!tail.ok) {
+      this.failAuditIntegrity();
+      return { ...tail, verification: 'verified' };
+    }
+    const lastSequence = tail.lastSequence ?? verifiedHead.sequence;
+    this.auditVerifiedHead = { sequence: lastSequence, entryHash: tail.latestHash };
+    return {
+      ...tail,
+      checked: lastSequence,
+      firstSequence: lastSequence > 0 ? 1 : undefined,
+      lastSequence: lastSequence > 0 ? lastSequence : undefined,
+      verification: 'verified',
+    };
+  }
 
   checkpointAuditIntegrityForBackup(): void {
     if (!this.unlocked) throw new Error('Tresor ist gesperrt; Audit-Integrität kann nicht bestätigt werden.');

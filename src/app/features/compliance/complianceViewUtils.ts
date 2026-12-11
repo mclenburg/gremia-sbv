@@ -98,6 +98,14 @@ export function auditChainStatusItem(
       detail:
         "Bitte technischen Status erneut laden oder System-/Integritätsbericht prüfen.",
     };
+  if (status.verification === "running")
+    return {
+      id: "audit-chain",
+      label: "Audit-Hash-Chain",
+      level: "ok",
+      summary: "Vollständige Prüfung läuft im Hintergrund; bisher keine Auffälligkeit.",
+      detail: "Das Ergebnis steht kurz nach dem Entsperren bereit. Bei einer Auffälligkeit sperrt Gremia.SBV den Tresor.",
+    };
   if (!status.checked)
     return {
       id: "audit-chain",

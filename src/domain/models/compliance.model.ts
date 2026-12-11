@@ -231,7 +231,11 @@ export interface ComplianceManualCheckItem {
 
 
 
-export type ComplianceAuditChainStatus = PersonalDataAuditChainStatus;
+/**
+ * `verification: 'running'`: Die vollständige Prüfung nach dem Entsperren läuft noch;
+ * bis dahin ist keine Auffälligkeit bekannt, aber auch nichts bestätigt.
+ */
+export type ComplianceAuditChainStatus = PersonalDataAuditChainStatus & { verification?: 'running' | 'verified' };
 
 export interface ComplianceStatusOverview {
   generatedAt: string;

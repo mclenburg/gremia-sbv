@@ -94,7 +94,7 @@ function validateUpdateIncidentInput(value: unknown): UpdateComplianceIncidentIn
 
 export function registerComplianceIpc(ipcMain: IpcMain, security: SecurityService, services: ApplicationServices): void {
   registerIpcHandler(ipcMain, IPC_CHANNELS.complianceAuditChainStatus, async () =>
-    services.auditLog().verifyChain(),
+    security.sessionAuditChainStatus(),
   );
 
   registerIpcHandler(ipcMain, IPC_CHANNELS.complianceAuditChainAnchorExport, async () => {
