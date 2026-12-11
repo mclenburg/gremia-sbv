@@ -1,50 +1,42 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { readFileSync, readdirSync } from 'node:fs';
-import { APP_SCHEMA_VERSION, SBV_CONTROL_PROTOCOLS_REQUIRED_COLUMNS } from '../../../services/appSchema';
+import { SBV_CONTROL_PROTOCOLS_REQUIRED_COLUMNS } from '../../../services/appSchema';
+import { evaluateDatabaseIntegrity } from '../../../services/databaseIntegrityService';
+import type { DatabaseAdapter } from '../../../services/databaseService';
+import { MigrationService } from '../../../services/migrationService';
+import { openTestDatabase } from '../../helpers/openTestDatabase';
 
-function read(path: string): string {
-  return readFileSync(path, 'utf8');
+function migrate(db: DatabaseAdapter) {
+  return new MigrationService(db, path.resolve('database/schema.sql'), path.resolve('database/migrations')).migrate();
 }
 
-describe('SBV-Steuerungsprotokolle Schema-Integration', () => {
-  it('bleibt als Migration 0040 vorhanden, während 0042 Beteiligungsverstöße ergänzt', () => {
-    const latestMigration = readdirSync('database/migrations')
-      .map((file) => file.match(/^(\d{4})[_-].+\.sql$/i)?.[1] ?? null)
-      .filter((version): version is string => Boolean(version))
-      .sort()
-      .at(-1);
+function columns(db: DatabaseAdapter): string[] {
+  return db.prepare<{ name: string }>("SELECT name FROM pragma_table_info('sbv_control_protocols')").all().map((row) => row.name);
+}
 
-    expect(Number(APP_SCHEMA_VERSION)).toBeGreaterThanOrEqual(40);
-    expect(latestMigration).toBe(APP_SCHEMA_VERSION);
-  });
+describe('SBV-Steuerungsprotokolle: Schema-Reparatur', () => {
+  it('meldet eine fehlende Wiedervorlage-Spalte und repariert sie beim nächsten Start ohne Datenverlust', async () => {
+    const db = await openTestDatabase();
+    try {
+      migrate(db);
+      expect(columns(db)).toEqual(expect.arrayContaining([...SBV_CONTROL_PROTOCOLS_REQUIRED_COLUMNS]));
 
-  it('führt sbv_control_protocols im Fresh-Install-Schema und rüstet Wiedervorlagen per Migration 0040 nach', () => {
-    const schema = read('database/schema.sql');
-    const initialMigration = read('database/migrations/0039_sbv_control_protocols.sql');
-    const deadlineMigration = read('database/migrations/0040_sbv_control_protocol_deadlines.sql');
+      const now = '2026-12-01T10:00:00.000Z';
+      db.prepare(`INSERT INTO sbv_control_protocols (id, title, partner, topic, meeting_at, status, created_at, updated_at)
+        VALUES ('protocol-1', 'Quartalsgespräch', 'arbeitgeber', 'inklusion', ?, 'offen', ?, ?)`).run(now, now, now);
+      db.exec('DROP INDEX idx_sbv_control_protocols_follow_up');
+      db.exec('ALTER TABLE sbv_control_protocols DROP COLUMN follow_up_due_at');
+      expect(evaluateDatabaseIntegrity(db).ok).toBe(false);
 
-    expect(schema).toContain('CREATE TABLE IF NOT EXISTS sbv_control_protocols');
-    for (const column of SBV_CONTROL_PROTOCOLS_REQUIRED_COLUMNS) {
-      expect(schema).toMatch(new RegExp(`\\b${column}\\b`));
+      const result = migrate(db);
+
+      expect(result.diagnostics).toContain('SBV-Steuerungsprotokoll-Schema wurde auf Stand 0040 repariert.');
+      expect(columns(db)).toContain('follow_up_due_at');
+      expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'idx_sbv_control_protocols_follow_up'").get()).toBeDefined();
+      expect(db.prepare('SELECT id, title FROM sbv_control_protocols').all()).toEqual([{ id: 'protocol-1', title: 'Quartalsgespräch' }]);
+      expect(evaluateDatabaseIntegrity(db).ok).toBe(true);
+    } finally {
+      db.close();
     }
-    expect(schema).toContain('idx_sbv_control_protocols_follow_up');
-    expect(initialMigration).toContain('CREATE TABLE IF NOT EXISTS sbv_control_protocols');
-    expect(deadlineMigration).toContain('ALTER TABLE sbv_control_protocols ADD COLUMN follow_up_due_at TEXT');
-    expect(deadlineMigration).toContain('idx_sbv_control_protocols_follow_up');
-  });
-
-  it('nimmt Steuerungsprotokolle in Migration-Reparatur und Integritätsprüfung auf', () => {
-    const migrationService = [
-      'services/migrations/migrationInference.ts',
-      'services/migrations/migrationProcessSchemasC.ts',
-      'services/migrations/migrationRepairValidation.ts',
-    ].map(read).join('\n');
-    const integrityService = read('services/databaseIntegrityService.ts');
-
-    expect(migrationService).toContain("case '0040'");
-    expect(migrationService).toContain('ensureSbvControlProtocolSchema');
-    expect(migrationService).toContain('SBV_CONTROL_PROTOCOLS_REQUIRED_COLUMNS');
-    expect(integrityService).toContain("'sbv_control_protocols'");
-    expect(integrityService).toContain('SBV_CONTROL_PROTOCOLS_REQUIRED_COLUMNS');
   });
 });

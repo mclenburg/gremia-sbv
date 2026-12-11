@@ -10,6 +10,8 @@ test('opens persons module and shows status expiry workflow without horizontal o
   await expect(toolbarButtons.nth(1)).toHaveText(/Fristen exportieren/);
   await expect(page.locator('[data-e2e="open-person-create-dialog"]')).toHaveClass(/industrial-button/);
   await expect(page.locator('[data-e2e="open-person-import-wizard"]')).toHaveClass(/industrial-secondary-button/);
+  await expect(page.locator('.industrial-hero-actions [data-e2e="open-person-create-dialog"]')).toBeVisible();
+  await expect(page.locator('.person-toolbar [data-e2e="open-person-create-dialog"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /Ablauf prüfen/ })).toBeVisible();
   await expect(page.getByText('Mustermann, Max')).toBeVisible();
   await expect(page.locator('.person-lifecycle-badge').first()).toBeVisible();

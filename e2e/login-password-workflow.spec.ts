@@ -68,3 +68,15 @@ test('kehrt aus der Wiederherstellung mit leerem Passwort zum Login zurück', as
   await expect(password).toBeFocused();
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
+
+test('zeigt den Entsperrbildschirm zentriert auf höchstens 70 Prozent der Fensterbreite', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto('/?auth=locked');
+  await expect(page.getByLabel('App-Passwort', { exact: true })).toBeVisible();
+  const box = await page.locator('section.login-panel').boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeLessThanOrEqual(1600 * 0.7 + 1);
+  const leftGap = box!.x;
+  const rightGap = 1600 - (box!.x + box!.width);
+  expect(Math.abs(leftGap - rightGap)).toBeLessThanOrEqual(2);
+});

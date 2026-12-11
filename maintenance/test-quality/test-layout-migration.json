@@ -864,7 +864,7 @@
     },
     {
       "from": "tests/uiFoundation092BestPractices.test.ts",
-      "to": "tests/ui/uiFoundationBestPractices.test.ts"
+      "to": "tests/architecture/eslintUiContract.test.ts"
     },
     {
       "from": "tests/uiFoundation092Block1.test.ts",

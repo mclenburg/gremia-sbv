@@ -389,6 +389,15 @@ export class MigrationProcessSchemasC extends MigrationProcessSchemasB {
           created_at TEXT NOT NULL,
           updated_at TEXT NOT NULL
         );
+      `);
+      // Teilweise vorhandene Tabellen (Stand vor 0040 oder beschädigt) erhalten fehlende Spalten, bevor Indizes darauf entstehen.
+      this.addColumnIfMissing('sbv_control_protocols', 'participants', 'TEXT');
+      this.addColumnIfMissing('sbv_control_protocols', 'legal_context', 'TEXT');
+      this.addColumnIfMissing('sbv_control_protocols', 'discussion', 'TEXT');
+      this.addColumnIfMissing('sbv_control_protocols', 'result', 'TEXT');
+      this.addColumnIfMissing('sbv_control_protocols', 'next_steps', 'TEXT');
+      this.addColumnIfMissing('sbv_control_protocols', 'follow_up_due_at', 'TEXT');
+      this.db.exec(`
         CREATE INDEX IF NOT EXISTS idx_sbv_control_protocols_partner ON sbv_control_protocols(partner);
         CREATE INDEX IF NOT EXISTS idx_sbv_control_protocols_topic ON sbv_control_protocols(topic);
         CREATE INDEX IF NOT EXISTS idx_sbv_control_protocols_status ON sbv_control_protocols(status);

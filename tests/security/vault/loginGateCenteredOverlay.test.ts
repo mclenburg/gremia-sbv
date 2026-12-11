@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -130,24 +128,6 @@ function renderedControlsInside(panel: HtmlNode) {
   };
 }
 
-function responsiveDesignCss(): string {
-  return [
-    "src/app/ui/designTokens.css",
-    "src/app/ui/base.css",
-    "src/app/ui/appShell.css",
-    "src/app/ui/components.css",
-    "src/app/ui/modal.css",
-    "src/app/ui/workbench.css",
-    "src/app/ui/processes.css",
-    "src/app/ui/featureModules.css",
-    "src/app/ui/responsiveDesign.css",
-    "src/app/ui/forms.css",
-  ]
-    .map((file) => readFileSync(join(process.cwd(), file), "utf8"))
-    .join("\n")
-    .replace(/\s+/g, " ");
-}
-
 describe("LoginGate Overlay-Layout", () => {
   it("rendert den Entsperrbildschirm als zentriertes kompaktes Auth-Overlay", () => {
     const tree = renderLoginTree("login");
@@ -202,17 +182,6 @@ describe("LoginGate Overlay-Layout", () => {
     expect(recoveryButton?.attrs.type).toBe("button");
     expect(classList(recoveryButton!)).toEqual(
       expect.arrayContaining(["industrial-secondary-button"]),
-    );
-  });
-
-  it("begrenzt das kompakte Login-Panel über die Auth-Shell auf rund 70 Prozent der Arbeitsfläche", () => {
-    const css = responsiveDesignCss();
-
-    expect(css).toContain(
-      ".login-shell .login-panel-compact { --auth-panel-max-width: min(70vw, 54rem); --auth-panel-min-height: auto; }",
-    );
-    expect(css).toContain(
-      ".login-shell .login-panel-compact, .login-shell .login-panel-medium, .login-shell .login-panel-wide { width: min(100%, var(--auth-panel-max-width)); max-width: var(--auth-panel-max-width); min-height: var(--auth-panel-min-height); }",
     );
   });
 
