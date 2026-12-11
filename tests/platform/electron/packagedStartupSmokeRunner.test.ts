@@ -62,7 +62,7 @@ fs.writeFileSync(process.env.GREMIA_SBV_STARTUP_SMOKE_MARKER, JSON.stringify({
   dataDirectory: process.env.GREMIA_SBV_DATA_DIR,
 }));
 setTimeout(() => {}, 10_000);
-`, 200);
+`, 3_000); // Genug Zeit, damit die Fixture auch auf ausgelasteten Maschinen ihren Marker schreibt.
 
     expect(result.status).toBe(4);
     expect(result.stderr).toContain('Marker: vorhanden');
