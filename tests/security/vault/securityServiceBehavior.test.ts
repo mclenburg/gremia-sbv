@@ -271,6 +271,34 @@ describe('security service behavior', () => {
   });
 
 
+  it('leitet Schlüssel ab, ohne den Main-Prozess zu blockieren', async () => {
+    const dataDir = tempDataDir();
+    createdDirs.push(dataDir);
+    const service = createService(dataDir);
+    await service.setupInitialPassword(PASSWORD);
+    service.lock();
+
+    const timer = new Promise<'timer'>((resolve) => setTimeout(() => resolve('timer'), 0));
+    const unlock = service.unlock(PASSWORD);
+    expect(await Promise.race([timer, unlock.then(() => 'unlock' as const)])).toBe('timer');
+    expect((await unlock).ok).toBe(true);
+  });
+
+  it('bricht einen Passwortwechsel ab, wenn der Tresor währenddessen gesperrt wird, und lässt das alte Passwort gültig', async () => {
+    const dataDir = tempDataDir();
+    createdDirs.push(dataDir);
+    const service = createService(dataDir);
+    await service.setupInitialPassword(PASSWORD);
+    const storeBefore = readFileSync(path.join(dataDir, 'security.json'), 'utf8');
+
+    const change = service.changePassword(PASSWORD, NEXT_PASSWORD);
+    service.lock();
+
+    expect(await change).toMatchObject({ ok: false, unlocked: false });
+    expect(readFileSync(path.join(dataDir, 'security.json'), 'utf8')).toBe(storeBefore);
+    expect((await service.unlock(PASSWORD)).ok).toBe(true);
+  });
+
   it('migriert schwächere KDF-Parameter beim erfolgreichen Entsperren automatisch', async () => {
     const dataDir = tempDataDir();
     createdDirs.push(dataDir);
@@ -428,9 +456,9 @@ describe('security service malformed artifact hardening', () => {
     const second = await service.unlock(PASSWORD);
     expect(second).toMatchObject({ ok: false, unlocked: false });
     expect(second.error).toContain('läuft bereits');
-    expect(opener).toHaveBeenCalledTimes(1);
     release?.();
     expect((await first).ok).toBe(true);
+    expect(opener).toHaveBeenCalledTimes(1);
   });
 });
 

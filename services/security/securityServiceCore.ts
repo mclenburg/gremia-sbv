@@ -51,6 +51,7 @@ export class SecurityServiceCore {
   protected readonly tempFiles: TempFileService;
 
   protected unlockInProgress = false;
+  protected setupInProgress = false;
 
   protected readonly fileOperations: SecurityFileOperations;
 
@@ -137,6 +138,11 @@ export class SecurityServiceCore {
   }
 
 
+
+  /** Prüft nach asynchronen Schritten, ob dieselbe entsperrte Sitzung noch aktiv ist. */
+  protected isActiveSession(databaseKey: Buffer | undefined): boolean {
+    return Boolean(this.unlocked && databaseKey && this.databaseKey === databaseKey);
+  }
 
   protected destroyActiveDatabaseKey(): void {
       safeDestroyBuffer(this.databaseKey);

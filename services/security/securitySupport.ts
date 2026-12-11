@@ -4,7 +4,7 @@ import {
   createDecipheriv,
   createHash,
   randomBytes,
-  scryptSync,
+  scrypt,
   timingSafeEqual,
 } from "node:crypto";
 import { atomicWriteFileSync } from "../secureFileOperations.js";
@@ -93,28 +93,34 @@ export function needsKdfUpgrade(params?: ScryptKdfParams): boolean {
   return !params || params.N < CURRENT_SCRYPT_PARAMS.N || params.r !== CURRENT_SCRYPT_PARAMS.r || params.p !== CURRENT_SCRYPT_PARAMS.p;
 }
 
-export function deriveSecretKey(
+/**
+ * Leitet einen Schlüssel asynchron im libuv-Threadpool ab. Die bewusst teure Ableitung
+ * (N = 131072, 128 MiB) blockiert dadurch weder Main-Prozess noch Oberfläche.
+ */
+export async function deriveSecretKey(
   secret: string,
   saltHex: string,
   context: string,
   params?: ScryptKdfParams,
-): Buffer {
+): Promise<Buffer> {
   const salt = Buffer.from(saltHex, "hex");
   try {
     const effectiveParams = normalizeScryptParams(params);
-    return scryptSync(`${context}:${secret}`, salt, 32, effectiveParams);
+    return await new Promise<Buffer>((resolve, reject) => {
+      scrypt(`${context}:${secret}`, salt, 32, effectiveParams, (error, key) => (error ? reject(error) : resolve(key)));
+    });
   } finally {
     safeDestroyBuffer(salt);
   }
 }
 
-export function deriveVerifier(
+export async function deriveVerifier(
   secret: string,
   saltHex: string,
   context: string,
   params?: ScryptKdfParams,
-): string {
-  const key = deriveSecretKey(secret, saltHex, context, params);
+): Promise<string> {
+  const key = await deriveSecretKey(secret, saltHex, context, params);
   try {
     return createHash("sha256")
       .update(context)
@@ -130,7 +136,7 @@ export function derivePasswordVerifier(
   password: string,
   saltHex: string,
   params?: ScryptKdfParams,
-): string {
+): Promise<string> {
   return deriveVerifier(password, saltHex, "gremia-sbv-auth-v3", params);
 }
 
@@ -138,7 +144,7 @@ export function deriveRecoveryVerifier(
   recoveryKey: string,
   saltHex: string,
   params?: ScryptKdfParams,
-): string {
+): Promise<string> {
   return deriveVerifier(
     normalizeRecoveryKey(recoveryKey),
     saltHex,
@@ -184,14 +190,14 @@ export function createRecoveryKey(): string {
   return formatRecoveryKey(randomBytes(24).toString("hex"));
 }
 
-export function wrapDatabaseKey(
+export async function wrapDatabaseKey(
   databaseKey: Buffer,
   secret: string,
   saltHex: string,
   context: string,
   params = CURRENT_SCRYPT_PARAMS,
-): KeyWrap {
-  const kek = deriveSecretKey(secret, saltHex, context, params);
+): Promise<KeyWrap> {
+  const kek = await deriveSecretKey(secret, saltHex, context, params);
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", kek, iv);
   const ciphertext = Buffer.concat([
@@ -216,12 +222,12 @@ export function wrapDatabaseKey(
   }
 }
 
-export function unwrapDatabaseKey(
+export async function unwrapDatabaseKey(
   keyWrap: KeyWrap,
   secret: string,
   context: string,
-): Buffer {
-  const kek = deriveSecretKey(secret, keyWrap.salt, context, keyWrap.kdfParams);
+): Promise<Buffer> {
+  const kek = await deriveSecretKey(secret, keyWrap.salt, context, keyWrap.kdfParams);
   const iv = Buffer.from(keyWrap.iv, "hex");
   const tag = Buffer.from(keyWrap.tag, "hex");
   const ciphertext = Buffer.from(keyWrap.ciphertext, "hex");

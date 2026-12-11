@@ -11,6 +11,15 @@ import { buildLegacyPlaintextCleanupWarning } from './legacyPlaintextExportClean
 
 const OLD_BACKUP_PASSWORD_WARNING = 'Alte Backups bleiben nach Wiederherstellung mit ihrer Backup-Passphrase und dem damaligen Tresorpasswort lesbar. Bei vermutetem Passwortverlust bitte alte Sicherungen prüfen und neue Backups erstellen.';
 
+function lockedDuringPasswordChange(): SecurityResult {
+  return {
+    ok: false,
+    initialized: true,
+    unlocked: false,
+    error: 'Der Tresor wurde während der Passwortänderung gesperrt. Das bisherige Passwort bleibt gültig.',
+  };
+}
+
 export class VaultCredentialService extends VaultSetupUnlockService {
   async changePassword(
         currentPassword: string,
@@ -44,17 +53,19 @@ export class VaultCredentialService extends VaultSetupUnlockService {
           };
         }
     
+        const sessionKey = this.databaseKey;
         let verified = false;
         try {
           const currentStore = this.readStore();
           this.assertStoreMatchesManifest(currentStore);
           verified = safeEqualsHex(
-            derivePasswordVerifier(currentPassword, currentStore.salt, currentStore.kdfParams),
+            await derivePasswordVerifier(currentPassword, currentStore.salt, currentStore.kdfParams),
             currentStore.passwordVerifier,
           );
         } catch {
           verified = false;
         }
+        if (!this.isActiveSession(sessionKey)) return lockedDuringPasswordChange();
         if (!verified || !this.databaseKey) {
           return {
             ok: false,
@@ -63,6 +74,9 @@ export class VaultCredentialService extends VaultSetupUnlockService {
             error: "Das aktuelle Passwort ist nicht korrekt.",
           };
         }
+        // Eigene Kopie: Eine Sperre während der asynchronen Ableitung überschreibt den aktiven Schlüssel.
+        const databaseKey = Buffer.from(this.databaseKey);
+        try {
     
         const previousStore = this.readStore();
         const now = new Date().toISOString();
@@ -74,13 +88,13 @@ export class VaultCredentialService extends VaultSetupUnlockService {
           kdf: "scrypt",
           kdfParams: CURRENT_SCRYPT_PARAMS,
           salt,
-          passwordVerifier: derivePasswordVerifier(
+          passwordVerifier: await derivePasswordVerifier(
             newPassword,
             salt,
             CURRENT_SCRYPT_PARAMS,
           ),
-          databaseKeyWrap: wrapDatabaseKey(
-            this.databaseKey,
+          databaseKeyWrap: await wrapDatabaseKey(
+            databaseKey,
             newPassword,
             wrapSalt,
             "gremia-sbv-dbkey-password-v1",
@@ -89,6 +103,7 @@ export class VaultCredentialService extends VaultSetupUnlockService {
           updatedAt: now,
         };
     
+        if (!this.isActiveSession(sessionKey)) return lockedDuringPasswordChange();
         try {
           const currentManifest = this.readManifest();
           this.commitSecurityArtifacts(nextStore, this.withManifestTimestamp(currentManifest, now));
@@ -107,6 +122,9 @@ export class VaultCredentialService extends VaultSetupUnlockService {
             unlocked: this.unlocked,
             error: "Das neue Passwort konnte nicht dauerhaft gespeichert werden. Der bisherige Passwortstand bleibt gültig.",
           };
+        }
+        } finally {
+          safeDestroyBuffer(databaseKey);
         }
       }
 
@@ -147,7 +165,7 @@ export class VaultCredentialService extends VaultSetupUnlockService {
     
         const normalizedRecoveryKey = normalizeRecoveryKey(recoveryKey);
         const manifest = this.readManifest();
-        const verifier = deriveRecoveryVerifier(
+        const verifier = await deriveRecoveryVerifier(
           normalizedRecoveryKey,
           manifest.recovery.salt,
           manifest.recovery.kdfParams,
@@ -163,7 +181,7 @@ export class VaultCredentialService extends VaultSetupUnlockService {
     
         let recoveredDatabaseKey: Buffer | undefined;
         try {
-          const databaseKey = unwrapDatabaseKey(
+          const databaseKey = await unwrapDatabaseKey(
             manifest.recovery.databaseKeyWrap,
             normalizedRecoveryKey,
             "gremia-sbv-dbkey-recovery-v1",
@@ -180,12 +198,12 @@ export class VaultCredentialService extends VaultSetupUnlockService {
             kdf: "scrypt",
             kdfParams: CURRENT_SCRYPT_PARAMS,
             salt,
-            passwordVerifier: derivePasswordVerifier(
+            passwordVerifier: await derivePasswordVerifier(
               newPassword,
               salt,
               CURRENT_SCRYPT_PARAMS,
             ),
-            databaseKeyWrap: wrapDatabaseKey(
+            databaseKeyWrap: await wrapDatabaseKey(
               databaseKey,
               newPassword,
               wrapSalt,

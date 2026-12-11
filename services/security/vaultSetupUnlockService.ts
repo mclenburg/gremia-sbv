@@ -83,6 +83,18 @@ export class VaultSetupUnlockService extends UnlockDelayService {
       }
 
   async setupInitialPassword(password: string): Promise<SecurityResult> {
+        if (this.setupInProgress) {
+          return { ok: false, initialized: false, unlocked: false, error: 'Die Einrichtung läuft bereits. Bitte kurz warten.' };
+        }
+        this.setupInProgress = true;
+        try {
+          return await this.performInitialSetup(password);
+        } finally {
+          this.setupInProgress = false;
+        }
+      }
+
+  private async performInitialSetup(password: string): Promise<SecurityResult> {
         const setupError = this.validateInitialSetup(password);
         if (setupError) return setupError;
   
@@ -111,12 +123,12 @@ export class VaultSetupUnlockService extends UnlockDelayService {
             kdf: "scrypt",
             kdfParams: CURRENT_SCRYPT_PARAMS,
             salt: recoverySalt,
-            verifier: deriveRecoveryVerifier(
+            verifier: await deriveRecoveryVerifier(
               recoveryKey,
               recoverySalt,
               CURRENT_SCRYPT_PARAMS,
             ),
-            databaseKeyWrap: wrapDatabaseKey(
+            databaseKeyWrap: await wrapDatabaseKey(
               databaseKey,
               normalizeRecoveryKey(recoveryKey),
               recoveryWrapSalt,
@@ -132,12 +144,12 @@ export class VaultSetupUnlockService extends UnlockDelayService {
           kdf: "scrypt",
           kdfParams: CURRENT_SCRYPT_PARAMS,
           salt: passwordSalt,
-          passwordVerifier: derivePasswordVerifier(
+          passwordVerifier: await derivePasswordVerifier(
             password,
             passwordSalt,
             CURRENT_SCRYPT_PARAMS,
           ),
-          databaseKeyWrap: wrapDatabaseKey(
+          databaseKeyWrap: await wrapDatabaseKey(
             databaseKey,
             password,
             passwordWrapSalt,
@@ -188,13 +200,16 @@ export class VaultSetupUnlockService extends UnlockDelayService {
         }
       }
 
-  protected upgradePasswordKdfIfNeeded(
+  protected async upgradePasswordKdfIfNeeded(
         store: PasswordStore,
         password: string,
-        databaseKey: Buffer,
-      ): void {
+        activeDatabaseKey: Buffer,
+      ): Promise<void> {
         if (!needsKdfUpgrade(store.kdfParams) && !needsKdfUpgrade(store.databaseKeyWrap.kdfParams)) return;
-    
+
+        // Eigene Kopie: Eine Sperre während der asynchronen Ableitung überschreibt den aktiven Schlüssel.
+        const databaseKey = Buffer.from(activeDatabaseKey);
+        try {
         const now = new Date().toISOString();
         const salt = randomBytes(16).toString("hex");
         const wrapSalt = randomBytes(16).toString("hex");
@@ -204,12 +219,12 @@ export class VaultSetupUnlockService extends UnlockDelayService {
           kdf: "scrypt",
           kdfParams: CURRENT_SCRYPT_PARAMS,
           salt,
-          passwordVerifier: derivePasswordVerifier(
+          passwordVerifier: await derivePasswordVerifier(
             password,
             salt,
             CURRENT_SCRYPT_PARAMS,
           ),
-          databaseKeyWrap: wrapDatabaseKey(
+          databaseKeyWrap: await wrapDatabaseKey(
             databaseKey,
             password,
             wrapSalt,
@@ -218,7 +233,11 @@ export class VaultSetupUnlockService extends UnlockDelayService {
           createdAt: store.createdAt,
           updatedAt: now,
         };
+        if (!this.isActiveSession(activeDatabaseKey)) return;
         this.commitSecurityArtifacts(nextStore, this.withManifestTimestamp(this.readManifest(), now));
+        } finally {
+          safeDestroyBuffer(databaseKey);
+        }
       }
 
   protected async performUnlock(password: string, options: { auditUnlock?: boolean; cleanupLegacy?: boolean } = {}): Promise<SecurityResult> {
@@ -257,7 +276,7 @@ export class VaultSetupUnlockService extends UnlockDelayService {
         return { ok: false, initialized: true, unlocked: false, error: 'Das Tresor-Manifest konnte nicht gelesen oder geprüft werden. Bitte die vorhandene Sicherung aufbewahren.' };
       }
   
-      const verifier = derivePasswordVerifier(password, store.salt, store.kdfParams);
+      const verifier = await derivePasswordVerifier(password, store.salt, store.kdfParams);
       if (!safeEqualsHex(verifier, store.passwordVerifier)) {
         this.unlocked = false;
         this.destroyActiveDatabaseKey();
@@ -277,7 +296,7 @@ export class VaultSetupUnlockService extends UnlockDelayService {
       }
   
       try {
-        const databaseKey = unwrapDatabaseKey(
+        const databaseKey = await unwrapDatabaseKey(
           store.databaseKeyWrap,
           password,
           "gremia-sbv-dbkey-password-v1",
@@ -288,7 +307,7 @@ export class VaultSetupUnlockService extends UnlockDelayService {
         this.unlocked = true;
         const failedUnlockAttempts = this.failedUnlockAttempts;
         this.resetUnlockDelay();
-        this.upgradePasswordKdfIfNeeded(store, password, databaseKey);
+        await this.upgradePasswordKdfIfNeeded(store, password, databaseKey);
         if (options.auditUnlock !== false) this.auditSecurityEvent("unlock", "Tresor per Passwort entsperrt", { failedUnlockAttempts });
         const cleanup = options.cleanupLegacy === false ? undefined : this.cleanupLegacyPlaintextExports(databaseKey);
         this.startBackgroundAuditVerification();
