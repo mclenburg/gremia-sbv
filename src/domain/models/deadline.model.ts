@@ -162,6 +162,32 @@ export interface DeadlineListFilters {
   dashboardOnly?: boolean;
 }
 
+/**
+ * Soll-Zustand einer Frist, die ein Fachvorgang (z. B. Kündigungsanhörung) im Fristencenter führt.
+ * Der Vorgang bleibt führend: Änderungen am Vorgang werden in die Frist übernommen.
+ */
+export interface ProcessDeadlineSpec {
+  /** Stabiler Schlüssel der Frist innerhalb des Vorgangs. */
+  sourceEvent: string;
+  /** Fälligkeit; ohne Wert ist die Frist im aktuellen Vorgangsstand nicht (mehr) einschlägig. */
+  dueAt?: string;
+  /** Der Vorgang hat den Fristzweck erreicht; eine offene Frist wird als erledigt geschlossen. */
+  completed: boolean;
+  title: string;
+  confidentialTitle: string;
+  description: string;
+  legalBasis: string;
+  severity: DeadlineSeverity;
+  deadlineType: DeadlineType;
+  isLegalDeadline: boolean;
+}
+
+export interface ProcessDeadlineOwner {
+  processType: DeadlineProcessType;
+  processId: string;
+  caseId?: string;
+}
+
 export interface CreateFromTemplateInput {
   templateKey: string;
   baseDate: string;

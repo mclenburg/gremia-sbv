@@ -3,6 +3,9 @@ import type { DatabaseAdapter } from './databaseService.js';
 import { DatabaseUnitOfWork } from './databaseUnitOfWork.js';
 import { PersonalDataAuditLogService } from './auditLogService.js';
 import { MeasureLifecycleAuditService } from './measureLifecycleAuditService.js';
+import { DeadlineService } from './deadlineService.js';
+import { suggestedStatementDueAt, terminationProcessDeadlines } from '../src/domain/termination/terminationWorkflowPolicy.js';
+import { isSameInstant } from '../src/domain/time/legalTime.js';
 import type {
   CreateTerminationHearingInput,
   TerminationHearingRecord,
@@ -55,7 +58,15 @@ export class TerminationService {
     private readonly database: DatabaseAdapter,
     private readonly auditLog: PersonalDataAuditLogService = new PersonalDataAuditLogService(database),
     private readonly lifecycleAudit: MeasureLifecycleAuditService = new MeasureLifecycleAuditService(database, auditLog),
+    private readonly deadlines: DeadlineService = new DeadlineService(database),
   ) {}
+
+  private syncDeadlines(record: TerminationHearingRecord): void {
+    this.deadlines.syncProcessDeadlines(
+      { processType: 'termination_hearing', processId: record.id, caseId: record.caseId },
+      terminationProcessDeadlines(record),
+    );
+  }
 
   private audit(action: Parameters<PersonalDataAuditLogService['append']>[0]['action'], subjectId: string | undefined, caseId: string | undefined, purpose: string): void {
     try {
@@ -74,6 +85,18 @@ export class TerminationService {
     return rows.map(mapTermination);
   }
 
+  private load(id: string): TerminationHearingRecord {
+    const row = this.database.prepare<TerminationHearingRow>('SELECT * FROM termination_hearings WHERE id = ?').get(id);
+    if (!row) throw new Error(`Kündigungsanhörung nicht gefunden: ${id}`);
+    return mapTermination(row);
+  }
+
+  /** Legt für offene Vorgänge aus dem Bestand die vorgangsgeführten Fristen an bzw. gleicht sie ab. */
+  reconcileDeadlines(): void {
+    const ids = this.database.prepare<{ id: string }>("SELECT id FROM termination_hearings WHERE status != 'abgeschlossen'").all().map((row) => row.id);
+    for (const id of ids) this.syncDeadlines(this.load(id));
+  }
+
   getById(id: string): TerminationHearingRecord | undefined {
     this.audit('read', id, undefined, 'termination_hearing Detail anzeigen');
     const row = this.database.prepare<TerminationHearingRow>('SELECT * FROM termination_hearings WHERE id = ?').get(id);
@@ -83,6 +106,7 @@ export class TerminationService {
   create(input: CreateTerminationHearingInput): TerminationHearingRecord {
     const id = randomUUID();
     const timestamp = nowIso();
+    const sbvStatementDueAt = input.sbvStatementDueAt ?? suggestedStatementDueAt(input.receivedAt, input.terminationType ?? 'sonstiges');
     new DatabaseUnitOfWork(this.database).run(() => {
       this.database.prepare(`
       INSERT INTO termination_hearings (
@@ -99,7 +123,7 @@ export class TerminationService {
       input.protectionStatus ?? 'unklar',
       optionalIso(input.receivedAt),
       optionalIso(input.employerDeadlineAt),
-      optionalIso(input.sbvStatementDueAt),
+      optionalIso(sbvStatementDueAt),
       optionalIso(input.worksCouncilHearingAt),
       optionalIso(input.integrationOfficeRequestedAt),
       optionalIso(input.integrationOfficeDecisionAt),
@@ -113,6 +137,7 @@ export class TerminationService {
     );
       this.lifecycleAudit.created('termination_hearing', id, input.caseId, input.status ?? 'eingang', 'manual');
       this.auditLog.append({ action: 'create', subjectType: 'termination_hearing', subjectId: id, caseId: input.caseId, purpose: 'termination_hearing angelegt' });
+      this.syncDeadlines(this.load(id));
     });
     return this.getById(id)!;
   }
@@ -137,6 +162,13 @@ export class TerminationService {
       sbvAssessment: input.sbvAssessment !== undefined ? input.sbvAssessment : existing.sbvAssessment,
       statement: input.statement !== undefined ? input.statement : existing.statement
     };
+
+    // Eine noch automatisch vorgeschlagene Stellungnahmefrist folgt Eingang und Kündigungsart;
+    // eine bewusst abweichend gesetzte Frist bleibt unverändert.
+    const suggestion = suggestedStatementDueAt(next.receivedAt, next.terminationType);
+    const statementDueAtIsSuggested = !existing.sbvStatementDueAt
+      || isSameInstant(existing.sbvStatementDueAt, suggestedStatementDueAt(existing.receivedAt, existing.terminationType));
+    if (input.sbvStatementDueAt === undefined && suggestion && statementDueAtIsSuggested) next.sbvStatementDueAt = suggestion;
 
     new DatabaseUnitOfWork(this.database).run(() => {
       this.database.prepare(`
@@ -166,10 +198,9 @@ export class TerminationService {
     );
       this.lifecycleAudit.statusChanged('termination_hearing', id, existing.caseId, existing.status, next.status);
       this.auditLog.append({ action: 'update', subjectType: 'termination_hearing', subjectId: id, caseId: existing.caseId, purpose: 'termination_hearing geändert' });
+      this.syncDeadlines(this.load(id));
     });
-    const row = this.database.prepare<TerminationHearingRow>('SELECT * FROM termination_hearings WHERE id = ?').get(id);
-    if (!row) throw new Error(`Termination hearing not found after update: ${id}`);
-    return mapTermination(row);
+    return this.load(id);
   }
 
   setStatus(id: string, status: TerminationHearingStatus): TerminationHearingRecord {

@@ -5,6 +5,7 @@ import { registerCaseMeasureIpc } from "./ipc/caseMeasureIpc.js";
 import { registerContactIpc } from "./ipc/contactIpc.js";
 import { registerDeadlineIpc } from "./ipc/deadlineIpc.js";
 import { registerSecurityIpc } from "./ipc/securityIpc.js";
+import { reconcileProcessDeadlines } from "./processDeadlineReconciliation.js";
 import { registerReportIpc } from "./ipc/reportIpc.js";
 import { registerBackupIpc } from "./ipc/backupIpc.js";
 import { registerRetentionIpc } from "./ipc/retentionIpc.js";
@@ -120,6 +121,7 @@ export async function startApplication(existingSplashWindow?: BrowserWindow): Pr
   await updateStartupSplash("ipc");
   registerSecurityIpc(ipcMain, security, {
     afterLock: clearVolatileRemoteSession,
+    afterUnlock: () => reconcileProcessDeadlines(applicationServices),
     ...(demoMode ? {
       status: async (): Promise<SecurityStatus> => {
         if (!demoVaultPreparing || demoVaultReady) return security.status();

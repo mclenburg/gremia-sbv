@@ -23,7 +23,6 @@ const creators: Record<CaseProcessType, ProcessCreator> = {
       riskType: 'ueberlastung',
       personStatus: 'unklar',
       contactIds: [],
-      createDefaultDeadlines: true,
     });
   },
   bem: async (bridge, record, draft) => {

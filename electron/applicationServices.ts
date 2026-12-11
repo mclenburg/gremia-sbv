@@ -105,7 +105,7 @@ export class ApplicationServices {
   mobileCompanionReturn = (): MobileCompanionReturnService =>
     this.databaseService('mobileCompanionReturn', (database) => new MobileCompanionReturnService(database));
   equalization = (): EqualizationService =>
-    this.databaseService('equalization', (database) => new EqualizationService(database, this.auditLog(), this.lifecycleAudit()));
+    this.databaseService('equalization', (database) => new EqualizationService(database, this.auditLog(), this.lifecycleAudit(), this.deadlines()));
   equalizationIntake = (): EqualizationIntakeService =>
     this.databaseService('equalizationIntake', (database) => new EqualizationIntakeService(
       database,
@@ -145,7 +145,7 @@ export class ApplicationServices {
   sbvResources = (): SbvResourceService =>
     this.databaseService('sbvResources', (database) => new SbvResourceService(database));
   termination = (): TerminationService =>
-    this.databaseService('termination', (database) => new TerminationService(database, this.auditLog(), this.lifecycleAudit()));
+    this.databaseService('termination', (database) => new TerminationService(database, this.auditLog(), this.lifecycleAudit(), this.deadlines()));
   templates = (): TemplateService =>
     this.databaseService('templates', (database) => new TemplateService(database));
   templateDefaults = (): TemplateDefaultService =>

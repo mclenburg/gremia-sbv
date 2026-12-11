@@ -3,7 +3,10 @@ import type { DatabaseAdapter } from './databaseService.js';
 import { DatabaseUnitOfWork } from './databaseUnitOfWork.js';
 import { PersonalDataAuditLogService } from './auditLogService.js';
 import { MeasureLifecycleAuditService } from './measureLifecycleAuditService.js';
+import { DeadlineService } from './deadlineService.js';
 import type { CreateEqualizationProcessInput, EqualizationProcessRecord, EqualizationStatus, UpdateEqualizationProcessInput } from '../src/domain/models/equalization.model.js';
+import { equalizationProcessDeadlines, suggestedObjectionDueAt } from '../src/domain/equalization/equalizationWorkflowPolicy.js';
+import { isSameInstant } from '../src/domain/time/legalTime.js';
 
 /** SQLite row at the persistence boundary. Values remain scalar and must be
  * normalized by the service mapper before entering the domain model. */
@@ -43,7 +46,21 @@ export class EqualizationService {
     private readonly database: DatabaseAdapter,
     private readonly auditLog: PersonalDataAuditLogService = new PersonalDataAuditLogService(database),
     private readonly lifecycleAudit: MeasureLifecycleAuditService = new MeasureLifecycleAuditService(database, auditLog),
+    private readonly deadlines: DeadlineService = new DeadlineService(database),
   ) {}
+
+  private load(id: string): EqualizationProcessRecord {
+    const row = this.database.prepare<DatabaseRow>('SELECT * FROM equalization_processes WHERE id = ?').get(id);
+    if (!row) throw new Error(`Gleichstellungsvorgang nicht gefunden: ${id}`);
+    return mapEqualization(row);
+  }
+
+  private syncDeadlines(record: EqualizationProcessRecord): void {
+    this.deadlines.syncProcessDeadlines(
+      { processType: 'equalization', processId: record.id, caseId: record.caseId },
+      equalizationProcessDeadlines(record),
+    );
+  }
 
   private audit(action: Parameters<PersonalDataAuditLogService['append']>[0]['action'], subjectId: string | undefined, caseId: string | undefined, purpose: string): void {
     try {
@@ -65,6 +82,7 @@ export class EqualizationService {
   create(input: CreateEqualizationProcessInput): EqualizationProcessRecord {
     const id = randomUUID();
     const timestamp = nowIso();
+    const objectionDueAt = input.objectionDueAt ?? suggestedObjectionDueAt({ applicationStatus: input.applicationStatus ?? 'beratung', decisionReceivedAt: input.decisionReceivedAt });
     new DatabaseUnitOfWork(this.database).run(() => {
       this.database.prepare(`
       INSERT INTO equalization_processes (
@@ -78,7 +96,7 @@ export class EqualizationService {
       input.agencyReference ?? null,
       optionalIso(input.applicationSubmittedAt),
       optionalIso(input.decisionReceivedAt),
-      optionalIso(input.objectionDueAt),
+      optionalIso(objectionDueAt),
       input.outcome ?? null,
       null,
       timestamp,
@@ -86,12 +104,19 @@ export class EqualizationService {
     );
       this.lifecycleAudit.created('equalization_gdb', id, input.caseId, input.applicationStatus ?? 'beratung', 'manual');
       this.auditLog.append({ action: 'create', subjectType: 'equalization_process', subjectId: id, caseId: input.caseId, purpose: 'equalization_process angelegt' });
+      this.syncDeadlines(this.load(id));
     });
     return this.getById(id)!;
   }
 
   createForCase(caseId: string): EqualizationProcessRecord {
     return this.create({ caseId, applicationStatus: 'beratung' });
+  }
+
+  /** Legt für offene Vorgänge aus dem Bestand die vorgangsgeführten Fristen an bzw. gleicht sie ab. */
+  reconcileDeadlines(): void {
+    const ids = this.database.prepare<{ id: string }>("SELECT id FROM equalization_processes WHERE application_status != 'abgeschlossen'").all().map((row) => row.id);
+    for (const id of ids) this.syncDeadlines(this.load(id));
   }
 
   getById(id: string): EqualizationProcessRecord | undefined {
@@ -114,6 +139,12 @@ export class EqualizationService {
       notes: undefined
     };
 
+    // Eine noch automatisch vorgeschlagene Widerspruchsfrist folgt Bescheidzugang und Status;
+    // eine bewusst abweichend gesetzte Frist bleibt unverändert.
+    const suggestion = suggestedObjectionDueAt(next);
+    const objectionDueAtIsSuggested = !existing.objectionDueAt || isSameInstant(existing.objectionDueAt, suggestedObjectionDueAt(existing));
+    if (input.objectionDueAt === undefined && suggestion && objectionDueAtIsSuggested) next.objectionDueAt = suggestion;
+
     new DatabaseUnitOfWork(this.database).run(() => {
       this.database.prepare(`
       UPDATE equalization_processes
@@ -134,10 +165,9 @@ export class EqualizationService {
 
       this.lifecycleAudit.statusChanged('equalization_gdb', id, existing.caseId, existing.applicationStatus, next.applicationStatus);
       this.auditLog.append({ action: 'update', subjectType: 'equalization_process', subjectId: id, caseId: existing.caseId, purpose: 'equalization_process geändert' });
+      this.syncDeadlines(this.load(id));
     });
-    const row = this.database.prepare<DatabaseRow>('SELECT * FROM equalization_processes WHERE id = ?').get(id);
-    if (!row) throw new Error(`Equalization process not found after update: ${id}`);
-    return mapEqualization(row);
+    return this.load(id);
   }
 
   setStatus(id: string, status: EqualizationStatus): EqualizationProcessRecord {

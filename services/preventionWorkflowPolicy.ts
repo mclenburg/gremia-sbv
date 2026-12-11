@@ -1,3 +1,4 @@
+import type { ProcessDeadlineSpec } from '../src/domain/models/deadline.model.js';
 import type { PreventionProcessRecord, PreventionStatus, PreventionStepDefinition, PreventionWarning } from '../src/domain/models/prevention.model.js';
 
 export const PREVENTION_STEPS: PreventionStepDefinition[] = [
@@ -64,6 +65,24 @@ export function preventionReviewDueAtAfterEmployerDeadline(employerResponseDueAt
 
 export function isOpenPreventionStatus(status: PreventionStatus): boolean {
   return status !== 'abgeschlossen';
+}
+
+/** Wiedervorlage, die ein Präventionsverfahren im Fristencenter führt. */
+export function preventionProcessDeadlines(process: PreventionProcessRecord): ProcessDeadlineSpec[] {
+  const terminationRisk = process.riskType === 'kuendigung' || process.riskType === 'arbeitsplatzverlust';
+  return [{
+    // Schlüssel aus dem bisherigen Anlagepfad; bestehende Wiedervorlagen werden dadurch weitergeführt.
+    sourceEvent: 'prevention_process_created',
+    dueAt: process.nextReviewAt,
+    completed: Boolean(process.employerRespondedAt) || !isOpenPreventionStatus(process.status),
+    title: 'Arbeitgeberreaktion Präventionsverfahren nachhalten',
+    confidentialTitle: 'Präventionsverfahren: Arbeitgeberreaktion nachhalten',
+    description: 'Wiedervorlage aus dem Präventionsverfahren.',
+    legalBasis: '§ 167 Abs. 1 SGB IX',
+    severity: terminationRisk ? 'critical' : 'important',
+    deadlineType: 'follow_up',
+    isLegalDeadline: false,
+  }];
 }
 
 export function evaluatePreventionWarnings(process: PreventionProcessRecord, referenceDate = new Date()): PreventionWarning[] {

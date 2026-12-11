@@ -97,14 +97,18 @@ export function DeadlineDashboardPanel({
                 <ExternalLink className="industrial-icon" aria-hidden="true" />
                 {context.actionLabel}
               </ToolbarButton>
-              <ToolbarButton onClick={() => onEdit?.(item)}>
-                <Edit3 className="industrial-icon" aria-hidden="true" />
-                Bearbeiten
-              </ToolbarButton>
-              <ToolbarButton onClick={() => onExtend?.(item)}>
-                <TimerReset className="industrial-icon" aria-hidden="true" />
-                Verlängern
-              </ToolbarButton>
+              {item.isUserEditable && (
+                <>
+                  <ToolbarButton onClick={() => onEdit?.(item)}>
+                    <Edit3 className="industrial-icon" aria-hidden="true" />
+                    Bearbeiten
+                  </ToolbarButton>
+                  <ToolbarButton onClick={() => onExtend?.(item)}>
+                    <TimerReset className="industrial-icon" aria-hidden="true" />
+                    Verlängern
+                  </ToolbarButton>
+                </>
+              )}
               <ToolbarButton onClick={() => onComplete?.(item)}>
                 <CheckCircle2 className="industrial-icon" aria-hidden="true" />
                 Erledigt

@@ -87,8 +87,10 @@ export function TerminationIntakeSection({ process, onUpdate }: TerminationEdito
         />
       </div>
       <p className="industrial-field-hint">
-        Fristvorschläge sind Arbeitshilfen. Maßgeblich bleiben Zugang,
-        konkrete Anhörungslage und ggf. anwaltliche Prüfung.
+        Die Stellungnahmefrist wird aus Eingang und Kündigungsart berechnet
+        (eine Woche, bei außerordentlicher Kündigung drei Tage) und im
+        Fristencenter geführt. Eine vom Arbeitgeber eingeräumte längere Frist
+        kann hier eingetragen werden.
       </p>
     </ProcessSection>
   );

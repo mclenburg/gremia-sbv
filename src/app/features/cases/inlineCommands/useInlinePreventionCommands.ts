@@ -21,7 +21,6 @@ export function useInlinePreventionCommands(runtime: InlineCommandRuntime) {
         personStatus: "unklar",
         hazardDescription: inlinePreventionDraft.hazardDescription.trim() || inlinePreventionDraft.title.trim(),
         employerResponseDueAt: inlinePreventionDraft.employerResponseDueAt ? fromDateTimeLocalValue(inlinePreventionDraft.employerResponseDueAt) : undefined,
-        createDefaultDeadlines: Boolean(inlinePreventionDraft.employerResponseDueAt),
       },
       linkLabel,
       accessibleLabel: `Präventionsverfahren öffnen: ${inlinePreventionDraft.title.trim()}`,

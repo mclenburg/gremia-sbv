@@ -63,12 +63,16 @@ export function DeadlineListView({
           <ToolbarButton onClick={() => onOpenContext?.(deadline)}>
             <ExternalLink className="industrial-icon" aria-hidden="true" /> {context.actionLabel}
           </ToolbarButton>
-          <ToolbarButton onClick={() => onEdit?.(deadline)}>
-            <Edit3 className="industrial-icon" aria-hidden="true" /> Bearbeiten
-          </ToolbarButton>
-          <ToolbarButton onClick={() => onExtend?.(deadline)}>
-            <TimerReset className="industrial-icon" aria-hidden="true" /> Verlängern
-          </ToolbarButton>
+          {deadline.isUserEditable && (
+            <>
+              <ToolbarButton onClick={() => onEdit?.(deadline)}>
+                <Edit3 className="industrial-icon" aria-hidden="true" /> Bearbeiten
+              </ToolbarButton>
+              <ToolbarButton onClick={() => onExtend?.(deadline)}>
+                <TimerReset className="industrial-icon" aria-hidden="true" /> Verlängern
+              </ToolbarButton>
+            </>
+          )}
           <ActivityJournalContextButton
             compact
             label="Tätigkeit zur Frist erfassen"

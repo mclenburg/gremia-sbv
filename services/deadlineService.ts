@@ -2,8 +2,8 @@ import { DatabaseUnitOfWork } from './databaseUnitOfWork.js';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from './databaseService.js';
 import { PersonalDataAuditLogService } from './auditLogService.js';
-import type { CreateDeadlineInput, CreateFromTemplateInput, DeadlineAuditRecord, DeadlineDashboardItem, DeadlineListFilters, DeadlineRecord, DeadlineTemplateRecord, UpdateDeadlineInput } from '../src/domain/models/deadline.model.js';
-import { DASHBOARD_HOURS_BEFORE_DUE, DeadlineRow, DeadlineTemplateRow, DeadlineAuditRow, nowIso, addOffset, subtractHours, mapDeadline, mapTemplate, mapAudit, normalizeStatus, getHoursRemaining, getDashboardState, getActionHint, validateCaseBinding } from './deadlineSupport.js';
+import type { CreateDeadlineInput, DeadlineDashboardItem, DeadlineListFilters, DeadlineRecord, ProcessDeadlineOwner, ProcessDeadlineSpec, UpdateDeadlineInput } from '../src/domain/models/deadline.model.js';
+import { DASHBOARD_HOURS_BEFORE_DUE, DeadlineRow, nowIso, subtractHours, mapDeadline, normalizeStatus, getHoursRemaining, getDashboardState, getActionHint, validateCaseBinding } from './deadlineSupport.js';
 export { getHoursRemaining, getDashboardState, getActionHint } from './deadlineSupport.js';
 
 export class DeadlineService {
@@ -68,59 +68,6 @@ export class DeadlineService {
     });
   }
 
-  createFromTemplate(input: CreateFromTemplateInput): DeadlineRecord {
-    const template = this.getTemplateByKey(input.templateKey);
-    if (!template) throw new Error(`Deadline template not found: ${input.templateKey}`);
-    if (!template.enabled) throw new Error(`Deadline template disabled: ${input.templateKey}`);
-
-    const calculatedDueAt = input.overrideDueAt ?? addOffset(input.baseDate, template.offsetDays, template.offsetHours);
-    const reminderAt = template.reminderDaysBefore === undefined
-      ? undefined
-      : addOffset(calculatedDueAt, -template.reminderDaysBefore, 0);
-
-    return this.create({
-      caseId: input.caseId,
-      measureId: input.measureId,
-      personId: input.personId,
-      processId: input.processId,
-      processType: template.processType,
-      deadlineType: template.deadlineType,
-      title: input.overrideTitle ?? template.title,
-      confidentialTitle: template.confidentialTitle,
-      description: template.description,
-      dueAt: calculatedDueAt,
-      reminderAt,
-      legalBasis: template.legalBasis,
-      sourceEvent: input.sourceEvent ?? template.templateKey,
-      severity: template.severity,
-      calculationMode: 'template',
-      isLegalDeadline: template.isLegalDeadline,
-      warningThresholdHours: template.warningThresholdHours,
-      criticalThresholdHours: template.criticalThresholdHours
-    });
-  }
-
-  createTerminationHearingWorkflow(caseId: string, hearingReceivedAt: string, processId?: string): DeadlineRecord[] {
-    // Die Stellungnahmefrist ist bewusst als Vorlage erzeugt und kann im Einzelfall korrigiert werden.
-    const statement = this.createFromTemplate({
-      templateKey: 'termination.sbv.statement',
-      baseDate: hearingReceivedAt,
-      caseId,
-      processId,
-      sourceEvent: 'Eingang Kündigungsanhörung'
-    });
-
-    const claimWarning = this.createFromTemplate({
-      templateKey: 'termination.claim.warning',
-      baseDate: hearingReceivedAt,
-      caseId,
-      processId,
-      sourceEvent: 'Kündigungsrisiko / Zugang noch prüfen'
-    });
-
-    return [statement, claimWarning];
-  }
-
   list(filters: DeadlineListFilters = {}): DeadlineRecord[] {
     this.personalDataAudit('read', undefined, filters.caseId, 'Fristenliste anzeigen', { hasCaseFilter: Boolean(filters.caseId), dashboardOnly: Boolean(filters.dashboardOnly) });
     const rows = this.database.prepare<DeadlineRow>(`SELECT * FROM deadlines ORDER BY due_at ASC`).all();
@@ -135,20 +82,6 @@ export class DeadlineService {
     if (filters.dashboardOnly) deadlines = deadlines.filter((d: DeadlineRecord) => getDashboardState(d) !== 'hidden');
 
     return deadlines;
-  }
-
-  listToday(referenceDate = new Date()): DeadlineRecord[] {
-    const start = new Date(referenceDate);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(referenceDate);
-    end.setHours(23, 59, 59, 999);
-    return this.list({ from: start.toISOString(), to: end.toISOString(), status: ['open', 'overdue'] });
-  }
-
-  listNextSevenDays(referenceDate = new Date()): DeadlineRecord[] {
-    const end = new Date(referenceDate);
-    end.setDate(end.getDate() + 7);
-    return this.list({ from: referenceDate.toISOString(), to: end.toISOString(), status: ['open', 'overdue'] });
   }
 
   listDashboard(referenceDate = new Date()): DeadlineDashboardItem[] {
@@ -177,8 +110,17 @@ export class DeadlineService {
   update(id: string, input: UpdateDeadlineInput): DeadlineRecord {
     return new DatabaseUnitOfWork(this.database).run(() => {
     const before = this.getById(id);
-    if (!before) throw new Error(`Deadline not found: ${id}`);
-    if (!before.isUserEditable && input.status !== 'done') throw new Error(`Deadline is not user-editable: ${id}`);
+    if (!before) throw new Error(`Frist nicht gefunden: ${id}`);
+    const changesOnlyLifecycle = Object.keys(input).every((key) => ['status', 'completedNote', 'cancelledReason', 'reason'].includes(key));
+    if (!before.isUserEditable && !changesOnlyLifecycle) {
+      throw new Error('Diese Frist wird vom zugehörigen Vorgang geführt und kann nur dort geändert werden.');
+    }
+    return this.writeUpdate(before, input);
+    });
+  }
+
+  private writeUpdate(before: DeadlineRecord, input: UpdateDeadlineInput): DeadlineRecord {
+    const id = before.id;
 
     const nextDueAt = input.dueAt ? new Date(input.dueAt).toISOString() : before.dueAt;
     const nextWarning = input.warningThresholdHours ?? before.warningThresholdHours;
@@ -217,8 +159,6 @@ export class DeadlineService {
     this.audit(id, 'updated', JSON.stringify(before), JSON.stringify(input), input.reason ?? 'Frist geändert');
     this.personalDataAudit('update', id, before.caseId, 'Frist personenbezogen geändert', { status: nextStatus, reason: input.reason ?? null });
     return this.getById(id)!;
-  
-    });
   }
 
   complete(id: string, note?: string): DeadlineRecord {
@@ -270,17 +210,57 @@ export class DeadlineService {
     }
   }
 
-  listTemplates(): DeadlineTemplateRecord[] {
-    return this.database.prepare<DeadlineTemplateRow>('SELECT * FROM deadline_templates ORDER BY process_type, title').all().map(mapTemplate);
+  /**
+   * Gleicht die von einem Fachvorgang geführten Fristen mit dessen aktuellem Stand ab.
+   * Der Vorgang ist führend: Fälligkeiten werden nachgezogen, entfallene Fristen aufgehoben und
+   * erreichte Fristzwecke als erledigt geschlossen. Bereits erledigte Fristen bleiben unangetastet.
+   */
+  syncProcessDeadlines(owner: ProcessDeadlineOwner, specs: ProcessDeadlineSpec[]): void {
+    new DatabaseUnitOfWork(this.database).run(() => {
+      for (const spec of specs) this.syncProcessDeadline(owner, spec);
+    });
   }
 
-  getTemplateByKey(templateKey: string): DeadlineTemplateRecord | undefined {
-    const row = this.database.prepare<DeadlineTemplateRow>('SELECT * FROM deadline_templates WHERE template_key = ?').get(templateKey);
-    return row ? mapTemplate(row) : undefined;
-  }
+  private syncProcessDeadline(owner: ProcessDeadlineOwner, spec: ProcessDeadlineSpec): void {
+    const row = this.database.prepare<DeadlineRow>(`
+      SELECT * FROM deadlines
+      WHERE process_type = ? AND process_id = ? AND source_event = ? AND status != 'cancelled'
+      ORDER BY created_at DESC LIMIT 1
+    `).get(owner.processType, owner.processId, spec.sourceEvent);
+    const current = row ? { ...mapDeadline(row), status: normalizeStatus(row.status ?? undefined) } : undefined;
+    const isOpen = current?.status === 'open' || current?.status === 'overdue';
 
-  getAudit(deadlineId: string): DeadlineAuditRecord[] {
-    return this.database.prepare<DeadlineAuditRow>('SELECT * FROM deadline_audit WHERE deadline_id = ? ORDER BY created_at ASC').all(deadlineId).map(mapAudit);
+    if (!spec.dueAt) {
+      if (current && isOpen) this.update(current.id, { status: 'cancelled', cancelledReason: 'Frist ist im Vorgang entfallen', reason: 'Frist ist im Vorgang entfallen' });
+      return;
+    }
+    if (spec.completed) {
+      if (current && isOpen) this.update(current.id, { status: 'done', completedNote: 'Im Vorgang erledigt', reason: 'Im Vorgang erledigt' });
+      return;
+    }
+    if (!current) {
+      this.create({
+        caseId: owner.caseId,
+        processId: owner.processId,
+        processType: owner.processType,
+        deadlineType: spec.deadlineType,
+        title: spec.title,
+        confidentialTitle: spec.confidentialTitle,
+        description: spec.description,
+        dueAt: spec.dueAt,
+        legalBasis: spec.legalBasis,
+        sourceEvent: spec.sourceEvent,
+        severity: spec.severity,
+        calculationMode: 'workflow',
+        isLegalDeadline: spec.isLegalDeadline,
+        isUserEditable: false,
+      });
+      return;
+    }
+    // Ältere, noch frei bearbeitbare Wiedervorlagen können im Fristencenter verschoben worden sein;
+    // ihre Fälligkeit wird deshalb nicht überschrieben.
+    const dueAt = new Date(spec.dueAt).toISOString();
+    if (isOpen && !current.isUserEditable && current.dueAt !== dueAt) this.writeUpdate(current, { dueAt, reason: 'Fälligkeit im Vorgang geändert' });
   }
 
   private audit(deadlineId: string, action: string, oldValue?: string, newValue?: string, reason?: string): void {

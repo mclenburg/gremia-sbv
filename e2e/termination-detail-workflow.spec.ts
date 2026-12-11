@@ -1,6 +1,6 @@
 import { test, expect } from './support/isolatedTest';
 
-test('bestätigt Kündigungsfristen bewusst und erhält Schutzprüfung und Stellungnahme', async ({ page }) => {
+test('übernimmt eine abweichende Stellungnahmefrist und erhält Schutzprüfung und Stellungnahme', async ({ page }) => {
   await page.addInitScript(() => {
     const process = {
       id: 'synthetic-termination', caseId: 'case-test-0001', status: 'eingang',
@@ -20,14 +20,8 @@ test('bestätigt Kündigungsfristen bewusst und erhält Schutzprüfung und Stell
   await navigation.getByRole('button', { name: 'Fallakte', exact: true }).click();
   await page.locator('[data-e2e="case-row-TEST-0001"]').click();
   await page.getByRole('button', { name: /^Kündigung Kündigungsanhörung ·/u }).click();
-  const proposedDue = page.getByRole('button', { name: /^Frist vorschlagen:/u });
-  await expect(proposedDue).toBeVisible();
-  expect(await page.evaluate(async () => (await window.gremiaSbv!.termination.list())[0].sbvStatementDueAt)).toBeUndefined();
+  await expect(page.getByRole('button', { name: /^Frist vorschlagen/u })).toHaveCount(0);
   expect(await page.evaluate(async () => (await window.gremiaSbv!.termination.list())[0].status)).toBe('eingang');
-  await proposedDue.focus();
-  await proposedDue.press('Enter');
-  await expect.poll(() => page.evaluate(async () => (await window.gremiaSbv!.termination.list())[0].sbvStatementDueAt)).toBe('2031-05-08T08:00:00.000Z');
-  await expect(proposedDue).toHaveCount(0);
   await page.getByRole('button', { name: /^Status vorschlagen:/u }).click();
   await expect.poll(() => page.evaluate(async () => (await window.gremiaSbv!.termination.list())[0].status)).toBe('unterlagen_pruefen');
   await page.getByRole('combobox', { name: 'Schutzstatus', exact: true }).selectOption('gleichgestellt');
@@ -50,5 +44,4 @@ test('bestätigt Kündigungsfristen bewusst und erhält Schutzprüfung und Stell
   await expect(officeDate).toHaveValue('2031-05-02T11:00');
   await expect(statement).toHaveValue('Synthetische Stellungnahme zur Anhörung');
   await expect(page.getByRole('combobox', { name: 'Schutzstatus', exact: true })).toHaveValue('gleichgestellt');
-  await expect(proposedDue).toHaveCount(0);
 });

@@ -4,7 +4,7 @@ import { DatabaseUnitOfWork } from './databaseUnitOfWork.js';
 import { PersonalDataAuditLogService } from './auditLogService.js';
 import { MeasureLifecycleAuditService } from './measureLifecycleAuditService.js';
 import { DeadlineService } from './deadlineService.js';
-import { defaultEmployerResponseDueAt, preventionReviewDueAtAfterEmployerDeadline } from './preventionWorkflowPolicy.js';
+import { defaultEmployerResponseDueAt, preventionProcessDeadlines, preventionReviewDueAtAfterEmployerDeadline } from './preventionWorkflowPolicy.js';
 import type {
   CreatePreventionProcessInput,
   PreventionDashboardSummary,
@@ -120,31 +120,14 @@ export class PreventionService {
     this.replaceContacts(id, input.contactIds ?? []);
     this.event(id, 'created', 'Präventionsverfahren angelegt', input.hazardDescription);
 
-    if (input.createDefaultDeadlines !== false && employerResponseDueAt) {
-      const reviewDueAt = preventionReviewDueAtAfterEmployerDeadline(employerResponseDueAt);
-      this.database.prepare('UPDATE prevention_processes SET next_review_at = ?, updated_at = ? WHERE id = ?').run(reviewDueAt, timestamp, id);
-      this.deadlines.create({
-        caseId: input.caseId,
-        processId: id,
-        processType: 'prevention',
-        deadlineType: 'follow_up',
-        title: 'Arbeitgeberreaktion Präventionsverfahren nachhalten',
-        confidentialTitle: 'Präventionsverfahren: Arbeitgeberreaktion nachhalten',
-        description: 'Automatische Wiedervorlage aus dem Präventionsverfahren.',
-        dueAt: reviewDueAt,
-        reminderAt: employerResponseDueAt,
-        legalBasis: '§ 167 Abs. 1 SGB IX',
-        sourceEvent: 'prevention_process_created',
-        severity: input.riskType === 'kuendigung' || input.riskType === 'arbeitsplatzverlust' ? 'critical' : 'important',
-        calculationMode: 'workflow',
-        isLegalDeadline: false,
-        warningThresholdHours: 48,
-        criticalThresholdHours: 24
-      });
+    if (employerResponseDueAt) {
+      this.database.prepare('UPDATE prevention_processes SET next_review_at = ?, updated_at = ? WHERE id = ?')
+        .run(preventionReviewDueAtAfterEmployerDeadline(employerResponseDueAt), timestamp, id);
     }
 
       this.lifecycleAudit.created('prevention', id, input.caseId, 'zu_pruefen', 'manual');
       this.auditLog.append({ action: 'create', subjectType: 'prevention_process', subjectId: id, caseId: input.caseId, purpose: 'prevention_process angelegt' });
+      this.syncDeadlines(this.load(id));
     });
     return this.getById(id)!;
   }
@@ -200,12 +183,32 @@ export class PreventionService {
     this.event(id, 'updated', 'Präventionsverfahren aktualisiert', JSON.stringify(input));
       this.lifecycleAudit.statusChanged('prevention', id, existing.caseId, existing.status, next.status);
       this.auditLog.append({ action: 'update', subjectType: 'prevention_process', subjectId: id, caseId: existing.caseId, purpose: 'prevention_process geändert' });
+      this.syncDeadlines(this.load(id));
     });
     return this.getById(id)!;
   }
 
   setStatus(id: string, status: PreventionStatus): PreventionProcessRecord {
     return this.update(id, { status });
+  }
+
+  private load(id: string): PreventionProcessRecord {
+    const row = this.database.prepare<PreventionProcessRow>('SELECT * FROM prevention_processes WHERE id = ?').get(id);
+    if (!row) throw new Error(`Präventionsverfahren nicht gefunden: ${id}`);
+    return mapProcess(row, this.contactIdsForProcess(id));
+  }
+
+  private syncDeadlines(record: PreventionProcessRecord): void {
+    this.deadlines.syncProcessDeadlines(
+      { processType: 'prevention', processId: record.id, caseId: record.caseId },
+      preventionProcessDeadlines(record),
+    );
+  }
+
+  /** Legt für offene Vorgänge aus dem Bestand die vorgangsgeführten Fristen an bzw. gleicht sie ab. */
+  reconcileDeadlines(): void {
+    const ids = this.database.prepare<{ id: string }>("SELECT id FROM prevention_processes WHERE status != 'abgeschlossen'").all().map((row) => row.id);
+    for (const id of ids) this.syncDeadlines(this.load(id));
   }
 
   getById(id: string): PreventionProcessRecord | undefined {

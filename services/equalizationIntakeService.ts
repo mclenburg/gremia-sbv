@@ -56,7 +56,6 @@ export class EqualizationIntakeService {
       const process = this.equalization.create({
         caseId: caseRecord.id,
         applicationStatus: 'beratung',
-        createDefaultDeadline: false,
       });
       return { person, caseRecord, process };
     });

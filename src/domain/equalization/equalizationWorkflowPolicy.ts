@@ -1,4 +1,6 @@
+import type { ProcessDeadlineSpec } from '../models/deadline.model.js';
 import type { EqualizationProcessRecord, EqualizationWarning } from '../models/equalization.model.js';
+import { calculateLegalDeadline } from '../time/legalDeadlineCalculator.js';
 
 export const EQUALIZATION_STATUS_ORDER = ['beratung', 'vorbereitung', 'eingereicht', 'nachfrage', 'bewilligt', 'abgelehnt', 'widerspruch', 'abgeschlossen'] as const;
 
@@ -35,4 +37,31 @@ export function evaluateEqualizationWarnings(process: EqualizationProcessRecord)
     warnings.push({ level: 'warning', message: 'Widerspruch läuft: Begründung / nächste Schritte fehlen.' });
   }
   return warnings;
+}
+
+/**
+ * Widerspruchsfrist gegen einen ablehnenden Bescheid: ein Monat nach Bekanntgabe (§ 84 Abs. 1 SGG),
+ * Fristende an Wochenenden und Feiertagen am nächsten Werktag (§ 64 Abs. 3 SGG). Gerechnet wird ab dem
+ * dokumentierten Zugang; die Bekanntgabefiktion des § 37 Abs. 2 SGB X kann das Fristende nur nach hinten verschieben.
+ */
+export function suggestedObjectionDueAt(process: Pick<EqualizationProcessRecord, 'applicationStatus' | 'decisionReceivedAt'>): string | undefined {
+  if (process.applicationStatus !== 'abgelehnt' || !process.decisionReceivedAt) return undefined;
+  if (Number.isNaN(new Date(process.decisionReceivedAt).getTime())) return undefined;
+  return calculateLegalDeadline({ event: process.decisionReceivedAt, period: { amount: 1, unit: 'months' }, shiftToNextWorkingDay: true }).dueAt;
+}
+
+/** Fristen, die ein Gleichstellungs- oder GdB-Vorgang im Fristencenter führt. */
+export function equalizationProcessDeadlines(process: EqualizationProcessRecord): ProcessDeadlineSpec[] {
+  return [{
+    sourceEvent: 'equalization.objection',
+    dueAt: process.applicationStatus === 'bewilligt' ? undefined : process.objectionDueAt,
+    completed: process.applicationStatus === 'widerspruch' || process.applicationStatus === 'abgeschlossen',
+    title: 'Widerspruchsfrist gegen ablehnenden Bescheid',
+    confidentialTitle: 'Gremia.SBV: Widerspruchsfrist prüfen',
+    description: 'Frist aus Bescheid und Rechtsbehelfsbelehrung prüfen. Die SBV unterstützt, ersetzt aber keine Rechtsvertretung.',
+    legalBasis: '§ 84 Abs. 1 SGG, § 64 Abs. 3 SGG',
+    severity: 'critical',
+    deadlineType: 'legal_deadline',
+    isLegalDeadline: true,
+  }];
 }

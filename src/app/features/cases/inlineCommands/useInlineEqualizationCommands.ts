@@ -18,7 +18,6 @@ export function useInlineEqualizationCommands(runtime: InlineCommandRuntime) {
         applicationStatus: inlineEqualizationDraft.status,
         outcome: inlineEqualizationDraft.note.trim() || undefined,
         objectionDueAt: inlineEqualizationDraft.objectionDueAt ? fromDateTimeLocalValue(inlineEqualizationDraft.objectionDueAt) : undefined,
-        createDefaultDeadline: Boolean(inlineEqualizationDraft.objectionDueAt),
       },
       linkLabel,
       accessibleLabel: `Gleichstellung/GdB öffnen: ${inlineEqualizationDraft.title.trim()}`,

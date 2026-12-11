@@ -8,6 +8,8 @@ export interface SecurityIpcRuntimeHooks {
   readonly status?: () => Promise<SecurityStatus> | SecurityStatus;
   readonly unlock?: (password: string) => Promise<SecurityResult | null> | SecurityResult | null;
   readonly afterLock?: () => void;
+  /** Nachgelagerte Selbstheilung nach erfolgreichem Entsperren; darf das Entsperrergebnis nicht verändern. */
+  readonly afterUnlock?: () => void;
 }
 
 export function registerSecurityIpc(
@@ -27,7 +29,9 @@ export function registerSecurityIpc(
     const safePassword = assertString(password, "security:unlock", "Passwort", { minLength: 1, maxLength: 512 });
     const hookedResult = await hooks.unlock?.(safePassword);
     if (hookedResult) return hookedResult;
-    return security.unlock(safePassword);
+    const result = await security.unlock(safePassword);
+    if (result?.ok && result.unlocked) hooks.afterUnlock?.();
+    return result;
   });
 
   registerIpcHandler(ipcMain, IPC_CHANNELS.securityChangePassword,

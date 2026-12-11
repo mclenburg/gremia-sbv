@@ -32,3 +32,8 @@ export function legalToday(clock: Clock = systemClock): string {
 export function isoInstant(clock: Clock = systemClock): string {
   return clock.now().toISOString();
 }
+
+/** Vergleicht zwei ISO-Zeitpunkte unabhängig von ihrer Schreibweise. */
+export function isSameInstant(left: string | undefined, right: string | undefined): boolean {
+  return Boolean(left && right && new Date(left).getTime() === new Date(right).getTime());
+}

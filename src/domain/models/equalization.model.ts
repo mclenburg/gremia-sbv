@@ -33,7 +33,6 @@ export interface CreateEqualizationProcessInput {
   objectionDueAt?: string;
   outcome?: string;
   notes?: string;
-  createDefaultDeadline?: boolean;
 }
 
 export type EqualizationIntakePersonInput =

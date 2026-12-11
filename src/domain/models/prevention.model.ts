@@ -76,7 +76,6 @@ export interface CreatePreventionProcessInput {
   employerResponseDueAt?: string;
   requestedAt?: string;
   contactIds?: string[];
-  createDefaultDeadlines?: boolean;
 }
 
 export interface UpdatePreventionProcessInput {

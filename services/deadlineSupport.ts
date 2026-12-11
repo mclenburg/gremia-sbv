@@ -1,4 +1,4 @@
-import type { CreateDeadlineInput, DeadlineAuditRecord, DeadlineDashboardState, DeadlineRecord, DeadlineStatus, DeadlineTemplateRecord } from '../src/domain/models/deadline.model.js';
+import type { CreateDeadlineInput, DeadlineDashboardState, DeadlineRecord, DeadlineStatus } from '../src/domain/models/deadline.model.js';
 export const DASHBOARD_HOURS_BEFORE_DUE = 48;
 
 export interface DeadlineRow {
@@ -11,37 +11,17 @@ export interface DeadlineRow {
   completed_at: string | null; completed_note: string | null; cancelled_at: string | null; cancelled_reason: string | null;
   created_at: string; updated_at: string;
 }
-export interface DeadlineTemplateRow {
-  id: string; template_key: string; title: string; confidential_title: string | null; description: string | null;
-  process_type: DeadlineTemplateRecord['processType']; deadline_type: DeadlineTemplateRecord['deadlineType']; offset_days: number | null;
-  offset_hours: number | null; reminder_days_before: number | null; legal_basis: string | null; severity: DeadlineTemplateRecord['severity'];
-  is_legal_deadline: number; warning_threshold_hours: number | null; critical_threshold_hours: number | null; enabled: number;
-  created_at: string; updated_at: string;
-}
-export interface DeadlineAuditRow { id: string; deadline_id: string; action: DeadlineAuditRecord['action']; old_value: string | null; new_value: string | null; reason: string | null; created_at: string; }
 
 
 export function nowIso(): string {
   return new Date().toISOString();
 }
 
-export function toIso(date: Date): string {
-  return date.toISOString();
-}
-
-export function addOffset(baseIso: string, days: number, hours: number): string {
-  const base = new Date(baseIso);
-  if (Number.isNaN(base.getTime())) throw new Error(`Invalid base date: ${baseIso}`);
-  base.setUTCDate(base.getUTCDate() + days);
-  base.setUTCHours(base.getUTCHours() + hours);
-  return toIso(base);
-}
-
 export function subtractHours(baseIso: string, hours: number): string {
   const base = new Date(baseIso);
   if (Number.isNaN(base.getTime())) throw new Error(`Invalid date: ${baseIso}`);
   base.setUTCHours(base.getUTCHours() - hours);
-  return toIso(base);
+  return base.toISOString();
 }
 
 export function bool(value: unknown): boolean {
@@ -80,41 +60,6 @@ export function mapDeadline(row: DeadlineRow): DeadlineRecord {
     cancelledReason: row.cancelled_reason ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at
-  };
-}
-
-export function mapTemplate(row: DeadlineTemplateRow): DeadlineTemplateRecord {
-  return {
-    id: row.id,
-    templateKey: row.template_key,
-    title: row.title,
-    confidentialTitle: row.confidential_title ?? undefined,
-    description: row.description ?? undefined,
-    processType: row.process_type,
-    deadlineType: row.deadline_type,
-    offsetDays: Number(row.offset_days ?? 0),
-    offsetHours: Number(row.offset_hours ?? 0),
-    reminderDaysBefore: row.reminder_days_before ?? undefined,
-    legalBasis: row.legal_basis ?? undefined,
-    severity: row.severity,
-    isLegalDeadline: bool(row.is_legal_deadline),
-    warningThresholdHours: Number(row.warning_threshold_hours ?? DASHBOARD_HOURS_BEFORE_DUE),
-    criticalThresholdHours: Number(row.critical_threshold_hours ?? 24),
-    enabled: bool(row.enabled),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at
-  };
-}
-
-export function mapAudit(row: DeadlineAuditRow): DeadlineAuditRecord {
-  return {
-    id: row.id,
-    deadlineId: row.deadline_id,
-    action: row.action,
-    oldValue: row.old_value ?? undefined,
-    newValue: row.new_value ?? undefined,
-    reason: row.reason ?? undefined,
-    createdAt: row.created_at
   };
 }
 

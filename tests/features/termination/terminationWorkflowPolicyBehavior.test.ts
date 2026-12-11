@@ -36,10 +36,10 @@ describe('termination workflow policy behavior', () => {
     vi.useRealTimers();
   });
 
-  it('calculates seven days for ordinary and three days for extraordinary SBV statement deadlines', () => {
-    expect(suggestedStatementDueAt('2026-05-01T08:00:00.000Z', 'ordentlich')).toBe('2026-05-08T08:00:00.000Z');
-    expect(suggestedStatementDueAt('2026-05-01T08:00:00.000Z', 'ausserordentlich')).toBe('2026-05-04T08:00:00.000Z');
-    expect(suggestedStatementDueAt('2026-05-01T08:00:00.000Z', 'verdachtskuendigung')).toBe('2026-05-04T08:00:00.000Z');
+  it('calculates one week for ordinary and three days for extraordinary SBV statement deadlines, ending at the end of the German calendar day', () => {
+    expect(suggestedStatementDueAt('2026-05-01T08:00:00.000Z', 'ordentlich')).toBe('2026-05-08T21:59:59.999Z');
+    expect(suggestedStatementDueAt('2026-05-01T08:00:00.000Z', 'ausserordentlich')).toBe('2026-05-04T21:59:59.999Z');
+    expect(suggestedStatementDueAt('2026-05-01T08:00:00.000Z', 'verdachtskuendigung')).toBe('2026-05-04T21:59:59.999Z');
   });
 
   it('returns undefined for missing or invalid received dates', () => {
