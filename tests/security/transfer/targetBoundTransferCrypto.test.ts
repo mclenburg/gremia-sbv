@@ -1,9 +1,12 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { openTestDatabase } from '../../helpers/openTestDatabase';
 import { TransferInstanceIdentityService } from '../../../services/transferInstanceIdentityService';
 import {
+  CURRENT_TRANSFER_SCRYPT_PARAMS,
   assertKdfParams,
   decryptTargetBoundTransferPayload,
+  deriveTransferKey,
   encryptTargetBoundTransferPayload,
 } from '../../../services/targetBoundTransferCrypto';
 
@@ -19,6 +22,18 @@ async function transferIdentity() {
 }
 
 describe('target-bound transfer crypto', () => {
+  it('leitet den Passphrase-Schlüssel mit produktiven Parametern ab, ohne die Ereignisschleife zu blockieren', async () => {
+    let ticks = 0;
+    const timer = setInterval(() => { ticks += 1; }, 1);
+    try {
+      const key = await deriveTransferKey('eine ausreichend lange Transfer-Passphrase', randomBytes(16), CURRENT_TRANSFER_SCRYPT_PARAMS);
+      expect(key).toHaveLength(32);
+    } finally {
+      clearInterval(timer);
+    }
+    expect(ticks).toBeGreaterThan(0);
+  });
+
   it('weist arbeits- und speicherintensive KDF-Parameter vor der Ableitung zurück', () => {
     for (const params of [
       { N: 1_073_741_824, r: 8, p: 1, maxmem: 2_147_483_648 },
@@ -36,7 +51,7 @@ describe('target-bound transfer crypto', () => {
     'akzeptiert andere JSON-Feldreihenfolge ohne Integritätsverlust (%s)', async (protectionMode) => {
       const target = await transferIdentity();
       try {
-        const envelope = encryptTargetBoundTransferPayload({
+        const envelope = await encryptTargetBoundTransferPayload({
           format: 'gremia-sbv-test-transfer', version: 1, packageId: 'reordered',
           createdAt: '2026-09-22T08:00:00.000Z', payloadText: 'Änderung bleibt unverändert.',
           passphrase: 'Test-Passphrase für Feldreihenfolge', recipient: target.publicIdentity, protectionMode,
@@ -44,13 +59,13 @@ describe('target-bound transfer crypto', () => {
         const reordered = JSON.parse(JSON.stringify(envelope));
         reordered.recipientBinding = Object.fromEntries(Object.entries(envelope.recipientBinding).reverse());
         const expected = { format: envelope.format, version: envelope.version };
-        expect(decryptTargetBoundTransferPayload(
+        expect((await decryptTargetBoundTransferPayload(
           reordered, 'Test-Passphrase für Feldreihenfolge', target.privateIdentity, expected,
-        ).payloadText).toBe('Änderung bleibt unverändert.');
+        )).payloadText).toBe('Änderung bleibt unverändert.');
         reordered.recipientBinding.ephemeralPublicKeyPem = target.publicIdentity.publicKeyPem;
-        expect(() => decryptTargetBoundTransferPayload(
+        await expect(decryptTargetBoundTransferPayload(
           reordered, 'Test-Passphrase für Feldreihenfolge', target.privateIdentity, expected,
-        )).toThrow();
+        )).rejects.toThrow();
       } finally {
         target.db.close();
       }
@@ -61,7 +76,7 @@ describe('target-bound transfer crypto', () => {
     const sourceTarget = await transferIdentity();
     const wrongTarget = await transferIdentity();
     try {
-      const envelope = encryptTargetBoundTransferPayload({
+      const envelope = await encryptTargetBoundTransferPayload({
         format: 'gremia-sbv-test-transfer',
         version: 1,
         packageId: 'package-1',
@@ -72,18 +87,18 @@ describe('target-bound transfer crypto', () => {
       });
 
       expect(envelope.recipientBinding.targetInstanceId).toBe(sourceTarget.publicIdentity.instanceId);
-      expect(decryptTargetBoundTransferPayload(envelope, 'eine ausreichend lange Transfer-Passphrase', sourceTarget.privateIdentity, {
+      expect((await decryptTargetBoundTransferPayload(envelope, 'eine ausreichend lange Transfer-Passphrase', sourceTarget.privateIdentity, {
         format: 'gremia-sbv-test-transfer',
         version: 1,
-      }).payloadText).toContain('Fallzusammenfassung');
-      expect(() => decryptTargetBoundTransferPayload(envelope, 'eine ausreichend lange Transfer-Passphrase', wrongTarget.privateIdentity, {
+      })).payloadText).toContain('Fallzusammenfassung');
+      await expect(decryptTargetBoundTransferPayload(envelope, 'eine ausreichend lange Transfer-Passphrase', wrongTarget.privateIdentity, {
         format: 'gremia-sbv-test-transfer',
         version: 1,
-      })).toThrow(/andere Gremia\.SBV-Instanz/);
-      expect(() => decryptTargetBoundTransferPayload(envelope, 'falsche ausreichend lange Transfer-Passphrase', sourceTarget.privateIdentity, {
+      })).rejects.toThrow(/andere Gremia\.SBV-Instanz/);
+      await expect(decryptTargetBoundTransferPayload(envelope, 'falsche ausreichend lange Transfer-Passphrase', sourceTarget.privateIdentity, {
         format: 'gremia-sbv-test-transfer',
         version: 1,
-      })).toThrow();
+      })).rejects.toThrow();
     } finally {
       sourceTarget.db.close();
       wrongTarget.db.close();
@@ -94,7 +109,7 @@ describe('target-bound transfer crypto', () => {
     const sourceTarget = await transferIdentity();
     const wrongTarget = await transferIdentity();
     try {
-      const envelope = encryptTargetBoundTransferPayload({
+      const envelope = await encryptTargetBoundTransferPayload({
         format: 'gremia-sbv-test-transfer',
         version: 2,
         packageId: 'package-key-only',
@@ -107,24 +122,24 @@ describe('target-bound transfer crypto', () => {
 
       expect(envelope.crypto.kdf).toBe('hkdf-sha256');
       expect(envelope.recipientBinding.scheme).toBe('x25519-hkdf-sha256');
-      expect(decryptTargetBoundTransferPayload(envelope, '', sourceTarget.privateIdentity, {
+      expect(await decryptTargetBoundTransferPayload(envelope, '', sourceTarget.privateIdentity, {
         format: 'gremia-sbv-test-transfer',
         version: 2,
       })).toMatchObject({
         payloadText: expect.stringContaining('Fallzusammenfassung'),
         protectionMode: 'recipient_key_only',
       });
-      expect(() => decryptTargetBoundTransferPayload(envelope, '', wrongTarget.privateIdentity, {
+      await expect(decryptTargetBoundTransferPayload(envelope, '', wrongTarget.privateIdentity, {
         format: 'gremia-sbv-test-transfer',
         version: 2,
-      })).toThrow(/andere Gremia\.SBV-Instanz/);
-      expect(() => decryptTargetBoundTransferPayload({
+      })).rejects.toThrow(/andere Gremia\.SBV-Instanz/);
+      await expect(decryptTargetBoundTransferPayload({
         ...envelope,
         crypto: { ...envelope.crypto, kdf: 'scrypt', kdfParams: { N: 131_072, r: 8, p: 1, maxmem: 268_435_456 } },
       }, '', sourceTarget.privateIdentity, {
         format: 'gremia-sbv-test-transfer',
         version: 2,
-      })).toThrow(/kryptografie/i);
+      })).rejects.toThrow(/kryptografie/i);
     } finally {
       sourceTarget.db.close();
       wrongTarget.db.close();

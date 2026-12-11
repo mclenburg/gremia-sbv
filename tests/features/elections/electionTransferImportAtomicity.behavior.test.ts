@@ -22,29 +22,29 @@ class TransactionDb implements DatabaseAdapter {
   close(): void {}
 }
 
-function envelope() {
+async function envelope() {
   const crypto = new ElectionTransferCryptoAdapter();
-  return crypto.encrypt(
+  return await crypto.encrypt(
     createCompleteElectionTransferPayload('source-election'),
     'eine ausreichend lange Wahlakten-Passphrase',
   );
 }
 
 describe('ElectionTransferImportService atomic boundary', () => {
-  it('rolls back the unit of work when the domain importer fails before transfer metadata is committed', () => {
+  it('rolls back the unit of work when the domain importer fails before transfer metadata is committed', async () => {
     const db = new TransactionDb();
     const service = new ElectionTransferImportService(db);
-    expect(() => service.importAtomically(envelope(), 'eine ausreichend lange Wahlakten-Passphrase', () => {
+    await expect(service.importAtomically(await envelope(), 'eine ausreichend lange Wahlakten-Passphrase', () => {
       throw new Error('injected import failure');
-    })).toThrow('injected import failure');
+    })).rejects.toThrow('injected import failure');
     expect(db.commands.some((command) => command.startsWith('ROLLBACK TO SAVEPOINT'))).toBe(true);
     expect(db.writes).toBe(0);
   });
 
-  it('persists import metadata, package mapping and local audit in one successful unit of work', () => {
+  it('persists import metadata, package mapping and local audit in one successful unit of work', async () => {
     const db = new TransactionDb();
     const service = new ElectionTransferImportService(db);
-    const result = service.importAtomically(envelope(), 'eine ausreichend lange Wahlakten-Passphrase', () => ({
+    const result = await service.importAtomically(await envelope(), 'eine ausreichend lange Wahlakten-Passphrase', () => ({
       importedElectionId: 'local-election',
       importedItems: [{ packageRef: 'election', localEntityType: 'election', localEntityId: 'local-election' }],
     }));

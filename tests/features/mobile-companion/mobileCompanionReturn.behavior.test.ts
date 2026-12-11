@@ -7,7 +7,7 @@ import {
   MOBILE_COMPANION_RETURN_VERSION,
   MobileCompanionReturnService,
 } from '../../../services/mobileCompanionReturnService';
-import { encryptTargetBoundTransferPayload } from '../../../services/targetBoundTransferCrypto';
+import { encryptRecipientKeyOnlyTransferPayload } from '../../../services/targetBoundTransferCrypto';
 import { authenticateMobileTransfer } from '../../../services/mobileTransferOriginProof';
 import { formatTransferRecipientToken } from '../../../services/transferInstanceIdentityPolicy';
 import { TransferInstanceIdentityService } from '../../../services/transferInstanceIdentityService';
@@ -48,7 +48,7 @@ function encryptedReturnPayload(
   const desktopIdentity = new TransferInstanceIdentityService(desktop).getPublicIdentity();
   const mobileIdentity = new TransferInstanceIdentityService(mobile).getPublicIdentity();
   const packageId = payload.packageId ?? `mobile_return_${randomUUID()}`;
-  const envelope = encryptTargetBoundTransferPayload({
+  const envelope = encryptRecipientKeyOnlyTransferPayload({
     format: MOBILE_COMPANION_RETURN_FORMAT,
     version: MOBILE_COMPANION_RETURN_VERSION,
     packageId,

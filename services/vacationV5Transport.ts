@@ -52,11 +52,11 @@ export function assertVacationV5Envelope(input: unknown): VacationV5Envelope {
   return input as unknown as VacationV5Envelope;
 }
 
-export function sealVacationV5Transport(input: {
+export async function sealVacationV5Transport(input: {
   packageId: string; expiresAt: string; sections: unknown; capabilities: TransferCapabilities;
   passphrase: string; sender: TransferInstancePrivateIdentity; target: PublicIdentity;
   handoverNote?: string;
-}): VacationV5Envelope {
+}): Promise<VacationV5Envelope> {
   if (!/^handover_[A-Za-z0-9_-]{4,120}$/.test(input.packageId) || !Number.isFinite(Date.parse(input.expiresAt))
     || Date.parse(input.expiresAt) <= Date.now()) throw new Error('Ungültiges oder abgelaufenes Vertretungspaket.');
   const manifest = createVacationV5PackageManifest(input.sections);
@@ -80,7 +80,7 @@ export function sealVacationV5Transport(input: {
   if (Buffer.byteLength(payloadText, 'utf8') > 36 * 1024 * 1024) {
     throw new Error('Das Format-5-Paket überschreitet die zulässige Nutzdatengröße.');
   }
-  const encrypted = encryptTargetBoundTransferPayload({
+  const encrypted = await encryptTargetBoundTransferPayload({
     format: payload.format, version: 5, packageId: payload.packageId, createdAt,
     expiresAt: payload.expiresAt, payloadText, passphrase: input.passphrase, recipient: target,
   });
@@ -88,12 +88,12 @@ export function sealVacationV5Transport(input: {
     { packageType: payload.packageType, manifestSha256: hashVacationV5Manifest(manifest) }, input.sender, input.target) };
 }
 
-export function openVacationV5Transport(input: unknown, passphrase: string, recipient: TransferInstancePrivateIdentity,
-  knownSender: PublicIdentity): VacationV5Payload {
+export async function openVacationV5Transport(input: unknown, passphrase: string, recipient: TransferInstancePrivateIdentity,
+  knownSender: PublicIdentity): Promise<VacationV5Payload> {
   const envelope = assertVacationV5Envelope(input);
   const proof = envelope.senderProof;
   verifyCaseHandoverV5OriginProof(envelope, { packageType: proof.packageType, manifestSha256: proof.manifestSha256 }, proof, recipient, knownSender);
-  const decrypted = decryptTargetBoundTransferPayload(envelope, passphrase, recipient, { format: 'gremia-sbv-case-handover', version: 5 });
+  const decrypted = await decryptTargetBoundTransferPayload(envelope, passphrase, recipient, { format: 'gremia-sbv-case-handover', version: 5 });
   let parsed: unknown;
   try { parsed = JSON.parse(decrypted.payloadText); } catch { throw new Error('Format-5-Nutzdaten sind ungültig.'); }
   if (!isRecord(parsed) || !exactKeys(parsed, ['format', 'version', 'packageType', 'packageId', 'createdAt', 'expiresAt', 'origin', 'target', 'capabilities', 'sections', 'references', 'manifest'], ['handoverNote'])

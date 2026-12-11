@@ -10,7 +10,7 @@ import {
   MOBILE_COMPANION_SNAPSHOT_VERSION,
   MobileCompanionService,
 } from '../../../services/mobileCompanionService';
-import { decryptTargetBoundTransferPayload, sha256 } from '../../../services/targetBoundTransferCrypto';
+import { decryptRecipientKeyOnlyTransferPayload, sha256 } from '../../../services/targetBoundTransferCrypto';
 import { TransferInstanceIdentityService } from '../../../services/transferInstanceIdentityService';
 import { openTestDatabase } from '../../helpers/openTestDatabase';
 
@@ -227,7 +227,7 @@ describe('Mobile Begleit-App Snapshot', () => {
         },
       });
 
-      const decrypted = decryptTargetBoundTransferPayload(envelope, '', mobileIdentity.getPrivateIdentity(), {
+      const decrypted = decryptRecipientKeyOnlyTransferPayload(envelope, mobileIdentity.getPrivateIdentity(), {
         format: MOBILE_COMPANION_SNAPSHOT_FORMAT,
         version: MOBILE_COMPANION_SNAPSHOT_VERSION,
       });

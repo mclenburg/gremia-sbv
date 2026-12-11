@@ -68,7 +68,7 @@ describe('Format-5-Dokumentbezug-Rückgabe', () => {
         profileId: deputyProfile.id, expiresAt: '2099-11-30T00:00:00.000Z',
         passphrase: 'lange Transport-Passphrase', capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter, () => deputyDirectory)
+      await new VacationV5FileService(deputy.adapter, () => deputyDirectory)
         .importFromFile(handoverPath, 'lange Transport-Passphrase');
       deputy.raw.exec("UPDATE sbv_workflow_document_links SET purpose = 'Korrigiertes Protokoll'");
       await new VacationV5ReturnFileService(deputy.adapter, () => deputyDirectory).exportToFile({
@@ -77,11 +77,11 @@ describe('Format-5-Dokumentbezug-Rückgabe', () => {
         capabilities, targetPath: returnPath,
       });
       const service = new VacationV5ReturnFileService(origin.adapter, () => originDirectory);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items)
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items)
         .toEqual([{ ref: 'workflow_document_link_1', kind: 'workflow_document_link', decision: 'propose_update' }]);
       const baseline = listVacationV5OriginItemChanges(origin.adapter, handover.packageId, originDirectory).items
         .find((item) => item.ref === 'workflow_document_link_1')?.currentSha256 ?? null;
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', [
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', [
         { ref: 'workflow_document_link_1', action: 'accept_update', expectedOriginSha256: baseline },
       ])).toMatchObject({ acceptedCount: 1 });
       expect(origin.raw.prepare(`SELECT owner_type, owner_id, document_id, purpose

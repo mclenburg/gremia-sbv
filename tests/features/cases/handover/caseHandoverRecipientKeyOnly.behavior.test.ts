@@ -70,7 +70,7 @@ describe('Fallübergabe mit öffentlichem Empfängerschlüssel', () => {
     expect(envelope.recipientBinding.scheme).toBe('x25519-hkdf-sha256');
 
     const targetService = new CaseHandoverService(target, () => path.join(temporaryRoot, 'target-data'));
-    const inspection = targetService.inspect(packagePath, '');
+    const inspection = await targetService.inspect(packagePath, '');
     expect(inspection).toMatchObject({
       valid: true,
       protectionMode: 'recipient_key_only',
@@ -106,7 +106,7 @@ describe('Fallübergabe mit öffentlichem Empfängerschlüssel', () => {
     expect(exported.formatVersion).toBe(2);
 
     const recipient = new CaseHandoverService(target, () => path.join(temporaryRoot, 'target-data'));
-    expect(recipient.inspect(packagePath, 'Transport-Passphrase für ältere Instanz')).toMatchObject({ valid: true, integrity: { formatVersion: 2 } });
+    expect(await recipient.inspect(packagePath, 'Transport-Passphrase für ältere Instanz')).toMatchObject({ valid: true, integrity: { formatVersion: 2 } });
     const imported = await recipient.importFromFile({
       filePath: packagePath,
       passphrase: 'Transport-Passphrase für ältere Instanz',

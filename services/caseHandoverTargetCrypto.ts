@@ -4,7 +4,7 @@ import { CASE_HANDOVER_FORMAT, CASE_HANDOVER_VERSION } from './caseHandoverPolic
 import type { CaseHandoverEnvelopeV2 } from './caseHandoverCrypto.js';
 import { encryptTargetBoundTransferPayload } from './targetBoundTransferCrypto.js';
 
-export function encryptCaseHandoverPayloadForRecipient(args: {
+export async function encryptCaseHandoverPayloadForRecipient(args: {
   payloadText: string;
   passphrase: string;
   packageId: string;
@@ -13,7 +13,7 @@ export function encryptCaseHandoverPayloadForRecipient(args: {
   recipient: TransferRecipientIdentity;
   protectionMode?: TransferProtectionMode;
   formatVersion?: 2 | 4;
-}): CaseHandoverEnvelopeV2 {
+}): Promise<CaseHandoverEnvelopeV2> {
   return encryptTargetBoundTransferPayload({
     format: CASE_HANDOVER_FORMAT,
     version: args.formatVersion ?? CASE_HANDOVER_VERSION,

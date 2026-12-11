@@ -45,13 +45,13 @@ function transferIdentity(db: DatabaseAdapter) {
 }
 
 describe('0.9.7-E Wahlakten-Transferhärtung', () => {
-  it('rejects unknown or missing manifest areas even when their hashes are internally consistent', () => {
+  it('rejects unknown or missing manifest areas even when their hashes are internally consistent', async () => {
     const env = environment();
     const crypto = new ElectionTransferCryptoAdapter();
     const passphrase = 'release-hardening-passphrase';
     const identity = transferIdentity(env.db);
-    const valid = env.transfer.export(env.election.id, 'source-vault', passphrase, identity.token);
-    const payload = crypto.decrypt(valid, passphrase, identity.privateIdentity);
+    const valid = await env.transfer.export(env.election.id, 'source-vault', passphrase, identity.token);
+    const payload = await crypto.decrypt(valid, passphrase, identity.privateIdentity);
 
     payload.data.unknown_area = [{ injected: true }];
     payload.manifest.items.push({
@@ -59,27 +59,27 @@ describe('0.9.7-E Wahlakten-Transferhärtung', () => {
       entityType: 'unknown_area',
       sha256: sha256Canonical(payload.data.unknown_area),
     });
-    expect(() => crypto.encrypt(payload, passphrase)).toThrow(/unbekannten Datenbereich/);
+    await expect(crypto.encrypt(payload, passphrase)).rejects.toThrow(/unbekannten Datenbereich/);
 
-    const missing = crypto.decrypt(valid, passphrase, identity.privateIdentity);
+    const missing = await crypto.decrypt(valid, passphrase, identity.privateIdentity);
     missing.manifest.items = missing.manifest.items.filter((item) => item.ref !== 'deadlines');
     delete missing.data.deadlines;
-    expect(() => crypto.encrypt(missing, passphrase)).toThrow(/unvollständig/);
+    await expect(crypto.encrypt(missing, passphrase)).rejects.toThrow(/unvollständig/);
   });
 
-  it('rejects a package whose manifest election id differs from the contained election row and rolls back', () => {
+  it('rejects a package whose manifest election id differs from the contained election row and rolls back', async () => {
     const source = environment();
     const crypto = new ElectionTransferCryptoAdapter();
     const passphrase = 'release-hardening-passphrase';
     const target = environment();
     const targetIdentity = transferIdentity(target.db);
-    const valid = source.transfer.export(source.election.id, 'source-vault', passphrase, targetIdentity.token);
-    const payload = crypto.decrypt(valid, passphrase, targetIdentity.privateIdentity);
+    const valid = await source.transfer.export(source.election.id, 'source-vault', passphrase, targetIdentity.token);
+    const payload = await crypto.decrypt(valid, passphrase, targetIdentity.privateIdentity);
     payload.manifest.electionId = 'different-election-id';
-    const malformed = crypto.encrypt(payload, passphrase, targetIdentity.publicIdentity);
+    const malformed = await crypto.encrypt(payload, passphrase, targetIdentity.publicIdentity);
 
     const before = Number((target.raw.prepare('SELECT COUNT(*) AS count FROM sbv_elections').get() as { count: number }).count);
-    expect(() => target.transfer.import(malformed, passphrase)).toThrow(/anderen Wahlvorgang/);
+    await expect(target.transfer.import(malformed, passphrase)).rejects.toThrow(/anderen Wahlvorgang/);
     expect(target.raw.prepare('SELECT COUNT(*) AS count FROM sbv_elections').get()).toMatchObject({ count: before });
     expect(target.raw.prepare('SELECT COUNT(*) AS count FROM sbv_election_transfer_imports').get()).toMatchObject({ count: 0 });
   });

@@ -44,7 +44,7 @@ function openDatabase(): { raw: DatabaseSync; database: DatabaseAdapter } {
 
 const tempRoots: string[] = [];
 
-function createTransferFile(): { filePath: string; passphrase: string; dataDir: string } {
+async function createTransferFile(): Promise<{ filePath: string; passphrase: string; dataDir: string }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gremia-transfer-p0-'));
   tempRoots.push(root);
   const filePath = path.join(root, 'falluebergabe.gsbvtransfer');
@@ -99,7 +99,7 @@ function createTransferFile(): { filePath: string; passphrase: string; dataDir: 
     deadlines: [],
     documents: [],
   };
-  const envelope = encryptCaseHandoverPayloadV2({
+  const envelope = await encryptCaseHandoverPayloadV2({
     payloadText: JSON.stringify(payload),
     passphrase,
     packageId,
@@ -120,7 +120,7 @@ afterEach(() => {
 describe('Fallübergabe-Import Datenschutzfolge 0.9.8', () => {
   it('markiert importierte Übergabeakten als Datenschutzprüfung und hält das Audit datensparsam', async () => {
     const { database, raw } = openDatabase();
-    const transfer = createTransferFile();
+    const transfer = await createTransferFile();
     const service = new CaseHandoverService(database, () => transfer.dataDir);
 
     const result = await service.importFromFile({
@@ -157,7 +157,7 @@ describe('Fallübergabe-Import Datenschutzfolge 0.9.8', () => {
 
   it('verweigert serverseitig das Zusammenführen bei echten Identitätskonflikten', async () => {
     const { database, raw } = openDatabase();
-    const transfer = createTransferFile();
+    const transfer = await createTransferFile();
     const now = '2026-09-03T08:30:00.000Z';
     database.prepare(`
       INSERT INTO protected_persons (

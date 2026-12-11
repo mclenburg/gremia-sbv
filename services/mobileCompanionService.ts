@@ -7,7 +7,7 @@ import { PersonalDataAuditLogService } from './auditLogService.js';
 import { TransferInstanceIdentityService } from './transferInstanceIdentityService.js';
 import { parseTransferRecipientToken } from './transferInstanceIdentityPolicy.js';
 import {
-  encryptTargetBoundTransferPayload,
+  encryptRecipientKeyOnlyTransferPayload,
   sha256,
   type TargetBoundTransferEnvelope,
 } from './targetBoundTransferCrypto.js';
@@ -296,7 +296,7 @@ export class MobileCompanionService {
         deadlines,
       };
       const payloadText = encodeMobileCompanionSnapshotPayload(payload);
-      const envelope = encryptTargetBoundTransferPayload({
+      const envelope = encryptRecipientKeyOnlyTransferPayload({
         format: MOBILE_COMPANION_SNAPSHOT_FORMAT,
         version: MOBILE_COMPANION_SNAPSHOT_VERSION,
         packageId,

@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { DatabaseAdapter } from './databaseService.js';
 import { DatabaseUnitOfWork } from './databaseUnitOfWork.js';
 import { TransferInstanceIdentityService } from './transferInstanceIdentityService.js';
-import { decryptTargetBoundTransferPayload } from './targetBoundTransferCrypto.js';
+import { decryptRecipientKeyOnlyTransferPayload } from './targetBoundTransferCrypto.js';
 import { requireMobileOriginProof, verifyMobileTransferOrigin } from './mobileTransferOriginProof.js';
 import { parseTransferRecipientToken } from './transferInstanceIdentityPolicy.js';
 import { ApplicationError } from '../src/domain/models/application-error.model.js';
@@ -104,7 +104,7 @@ export class MobileCompanionReturnService {
     }
     const identity = new TransferInstanceIdentityService(this.database).getPrivateIdentity();
     verifyMobileTransferOrigin(envelope, identity, parseTransferRecipientToken(sourceDevice.recipient_token), 'return');
-    const decrypted = decryptTargetBoundTransferPayload(envelope, '', identity, {
+    const decrypted = decryptRecipientKeyOnlyTransferPayload(envelope, identity, {
       format: MOBILE_COMPANION_RETURN_FORMAT,
       version: MOBILE_COMPANION_RETURN_VERSION,
     });

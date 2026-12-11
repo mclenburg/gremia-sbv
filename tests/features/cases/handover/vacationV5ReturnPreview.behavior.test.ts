@@ -26,7 +26,7 @@ function database() {
 }
 
 describe('Format-5-Rückgabevorschau', () => {
-  it('öffnet nur bekannte und zum ursprünglichen Ziel gehörende Rückgabedateien lesend', () => {
+  it('öffnet nur bekannte und zum ursprünglichen Ziel gehörende Rückgabedateien lesend', async () => {
     const source = database(); const deputy = database();
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gremia-v5-return-preview-'));
     const filePath = path.join(directory, 'rueckgabe.gsbvtransfer');
@@ -46,19 +46,19 @@ describe('Format-5-Rückgabevorschau', () => {
       const capabilities = { protocolVersion: 1 as const, readFormats: [1, 2, 3, 4, 5], writeFormats: [2, 4, 5],
         features: ['manual_capability_exchange', 'return_scope_v5'], buildVersion: '0.9.9', revision: 1,
         issuedAt: '2026-11-11T10:00:00.000Z' };
-      const envelope = sealVacationV5ReturnTransport({ packageId: 'handover_return_preview',
+      const envelope = await sealVacationV5ReturnTransport({ packageId: 'handover_return_preview',
         sourcePackageId: 'handover_source_return', expiresAt: '2099-11-30', capabilities,
         changes: [{ ref: 'meeting_1', kind: 'meeting', operation: 'upsert',
           deputyBaselineSha256: 'a'.repeat(64), deputyCurrentSha256: 'b'.repeat(64),
           data: { meeting_type: 'other', title: 'Geändert', starts_at: '2099-11-20', status: 'draft' } }],
         passphrase: 'lange Transport-Passphrase', sender: deputyIdentity, target: originIdentity });
       fs.writeFileSync(filePath, JSON.stringify(envelope));
-      expect(() => new VacationV5ReturnFileService(source.adapter, () => directory)
-        .previewFromFile(filePath, 'lange Transport-Passphrase')).toThrow();
+      await expect(new VacationV5ReturnFileService(source.adapter, () => directory)
+        .previewFromFile(filePath, 'lange Transport-Passphrase')).rejects.toThrow();
       new TransferRecipientProfileService(source.adapter).save({ label: 'Vertretung',
         recipientToken: formatTransferRecipientToken(deputyIdentity) });
-      expect(new VacationV5ReturnFileService(source.adapter, () => directory)
-        .previewFromFile(filePath, 'lange Transport-Passphrase').items)
+      expect((await new VacationV5ReturnFileService(source.adapter, () => directory)
+        .previewFromFile(filePath, 'lange Transport-Passphrase')).items)
         .toEqual([{ ref: 'meeting_1', kind: 'meeting', decision: 'propose_update' }]);
       expect(source.raw.prepare('SELECT status FROM case_handover_exports WHERE id = ?').get('export-1'))
         .toEqual({ status: 'open' });

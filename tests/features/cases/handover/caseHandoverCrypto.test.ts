@@ -25,9 +25,9 @@ function payloadText(packageId: string, createdAt: string): string {
 }
 
 describe('case handover crypto 0.9.2', () => {
-  it('schreibt neue Falluebergaben als v2-Envelope mit starken KDF-Parametern', () => {
+  it('schreibt neue Falluebergaben als v2-Envelope mit starken KDF-Parametern', async () => {
     const createdAt = '2026-06-01T10:00:00.000Z';
-    const envelope = encryptCaseHandoverPayloadV2({
+    const envelope = await encryptCaseHandoverPayloadV2({
       payloadText: payloadText('handover_test_crypto', createdAt),
       passphrase: 'sehr lange Transport-Passphrase',
       packageId: 'handover_test_crypto',
@@ -42,10 +42,10 @@ describe('case handover crypto 0.9.2', () => {
     expect(envelope.integrity.ciphertextSha256).toMatch(/^[a-f0-9]{64}$/);
   });
 
-  it('bestaetigt unveraenderte Pakete und lehnt falsche Passphrase oder Manipulation ab', () => {
+  it('bestaetigt unveraenderte Pakete und lehnt falsche Passphrase oder Manipulation ab', async () => {
     const createdAt = '2026-06-01T10:00:00.000Z';
     const passphrase = 'sehr lange Transport-Passphrase';
-    const envelope = encryptCaseHandoverPayloadV2({
+    const envelope = await encryptCaseHandoverPayloadV2({
       payloadText: payloadText('handover_test_verify', createdAt),
       passphrase,
       packageId: 'handover_test_verify',
@@ -54,11 +54,11 @@ describe('case handover crypto 0.9.2', () => {
     });
 
     const parsedEnvelope = assertCaseHandoverEnvelope(envelope);
-    expect(decryptCaseHandoverEnvelope(parsedEnvelope, passphrase).payloadText).toContain('handover_test_verify');
+    expect((await decryptCaseHandoverEnvelope(parsedEnvelope, passphrase)).payloadText).toContain('handover_test_verify');
 
-    expect(() => decryptCaseHandoverEnvelope(parsedEnvelope, 'falsche Passphrase')).toThrow();
-    expect(() => decryptCaseHandoverEnvelope({ ...envelope, payload: `${envelope.payload.slice(0, -2)}AA` }, passphrase)).toThrow();
-    expect(() => decryptCaseHandoverEnvelope({ ...envelope, expiresAt: '2026-08-01T23:59:59.000Z' }, passphrase)).toThrow();
-    expect(() => decryptCaseHandoverEnvelope({ ...envelope, crypto: { ...envelope.crypto, tag: `${envelope.crypto.tag.slice(0, -2)}AA` } }, passphrase)).toThrow();
+    await expect(decryptCaseHandoverEnvelope(parsedEnvelope, 'falsche Passphrase')).rejects.toThrow();
+    await expect(decryptCaseHandoverEnvelope({ ...envelope, payload: `${envelope.payload.slice(0, -2)}AA` }, passphrase)).rejects.toThrow();
+    await expect(decryptCaseHandoverEnvelope({ ...envelope, expiresAt: '2026-08-01T23:59:59.000Z' }, passphrase)).rejects.toThrow();
+    await expect(decryptCaseHandoverEnvelope({ ...envelope, crypto: { ...envelope.crypto, tag: `${envelope.crypto.tag.slice(0, -2)}AA` } }, passphrase)).rejects.toThrow();
   });
 });

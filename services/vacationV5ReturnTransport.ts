@@ -77,11 +77,11 @@ function assertSections(input: unknown, manifestInput: unknown): { sections: Ret
   return { sections, changes, manifest };
 }
 
-export function sealVacationV5ReturnTransport(input: {
+export async function sealVacationV5ReturnTransport(input: {
   packageId: string; sourcePackageId: string; expiresAt: string; changes: unknown;
   capabilities: TransferCapabilities; passphrase: string;
   sender: TransferInstancePrivateIdentity; target: PublicIdentity;
-}): VacationV5Envelope {
+}): Promise<VacationV5Envelope> {
   if (!packageId(input.packageId) || !packageId(input.sourcePackageId)
     || input.packageId === input.sourcePackageId || !Number.isFinite(Date.parse(input.expiresAt))
     || Date.parse(input.expiresAt) <= Date.now()) throw new Error('Rückgabe enthält ungültige Paket- oder Ablaufdaten.');
@@ -102,7 +102,7 @@ export function sealVacationV5ReturnTransport(input: {
     capabilities, sections, references: sections.flatMap((section) => section.items.map((item) => ({ ref: item.ref, type: item.kind }))), manifest };
   const payloadText = JSON.stringify(payload);
   if (Buffer.byteLength(payloadText, 'utf8') > 36 * 1024 * 1024) throw new Error('Format-5-Rückgabe ist zu groß.');
-  const encrypted = encryptTargetBoundTransferPayload({ format: payload.format, version: 5,
+  const encrypted = await encryptTargetBoundTransferPayload({ format: payload.format, version: 5,
     packageId: payload.packageId, createdAt, expiresAt: payload.expiresAt, payloadText,
     passphrase: input.passphrase, recipient: { ...input.target,
       recipientToken: formatTransferRecipientToken(input.target) } });
@@ -110,12 +110,12 @@ export function sealVacationV5ReturnTransport(input: {
     { packageType: 'return_delta', manifestSha256: hashVacationV5Manifest(manifest) }, input.sender, input.target) };
 }
 
-export function openVacationV5ReturnTransport(input: unknown, passphrase: string,
-  recipient: TransferInstancePrivateIdentity, knownSender: PublicIdentity): VacationV5ReturnPayload {
+export async function openVacationV5ReturnTransport(input: unknown, passphrase: string,
+  recipient: TransferInstancePrivateIdentity, knownSender: PublicIdentity): Promise<VacationV5ReturnPayload> {
   const envelope = assertVacationV5Envelope(input);
   verifyCaseHandoverV5OriginProof(envelope, { packageType: 'return_delta',
     manifestSha256: envelope.senderProof.manifestSha256 }, envelope.senderProof, recipient, knownSender);
-  const decrypted = decryptTargetBoundTransferPayload(envelope, passphrase, recipient,
+  const decrypted = await decryptTargetBoundTransferPayload(envelope, passphrase, recipient,
     { format: 'gremia-sbv-case-handover', version: 5 });
   let parsed: unknown;
   try { parsed = JSON.parse(decrypted.payloadText); } catch { throw new Error('Format-5-Rückgabe ist ungültig.'); }

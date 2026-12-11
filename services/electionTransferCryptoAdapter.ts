@@ -17,7 +17,7 @@ import {
 export type ElectionTransferEnvelope = AuthenticatedTransferEnvelopeV2;
 
 export class ElectionTransferCryptoAdapter {
-  encrypt(payload: ElectionTransferPayload, passphrase: string, recipient?: TransferRecipientIdentity): ElectionTransferEnvelope {
+  async encrypt(payload: ElectionTransferPayload, passphrase: string, recipient?: TransferRecipientIdentity): Promise<ElectionTransferEnvelope> {
     this.assertPassphrase(passphrase);
     this.assertPayload(payload);
     return encryptAuthenticatedTransferPayload({
@@ -31,9 +31,9 @@ export class ElectionTransferCryptoAdapter {
     });
   }
 
-  decrypt(envelope: ElectionTransferEnvelope, passphrase: string, localIdentity?: TransferInstancePrivateIdentity): ElectionTransferPayload {
+  async decrypt(envelope: ElectionTransferEnvelope, passphrase: string, localIdentity?: TransferInstancePrivateIdentity): Promise<ElectionTransferPayload> {
     this.assertPassphrase(passphrase);
-    const text = decryptAuthenticatedTransferPayload(envelope, passphrase, {
+    const text = await decryptAuthenticatedTransferPayload(envelope, passphrase, {
       format: ELECTION_TRANSFER_FORMAT,
       version: ELECTION_TRANSFER_VERSION,
     }, localIdentity);

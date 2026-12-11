@@ -29,7 +29,7 @@ export class CaseHandoverReturnDeltaService {
     const payload = this.buildDeltaPayload(input, basis.importedAt, basis.importItemMap);
     new CaseHandoverChecklistService(this.database).assertConfirmed({ payload, checklist: input.checklist });
     const recipient = parseTransferRecipientToken(input.targetRecipientToken);
-    const envelope = encryptCaseHandoverPayloadForRecipient({
+    const envelope = await encryptCaseHandoverPayloadForRecipient({
       payloadText: JSON.stringify(payload),
       passphrase: input.passphrase,
       packageId: payload.packageId,

@@ -65,7 +65,7 @@ describe('Format-5-Dokumentänderung', () => {
         profileId: deputyProfile.id, expiresAt: '2099-11-30T00:00:00.000Z',
         passphrase: 'lange Transport-Passphrase', capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter, () => deputyDirectory)
+      await new VacationV5FileService(deputy.adapter, () => deputyDirectory)
         .importFromFile(handoverPath, 'lange Transport-Passphrase');
       const revisedPlain = Buffer.from('Überarbeiteter Inhalt – äöü', 'utf8');
       const revisedStored = await new DocumentContainerService().writeEncryptedContainer({ plain: revisedPlain,
@@ -81,22 +81,22 @@ describe('Format-5-Dokumentänderung', () => {
         capabilities, targetPath: returnPath,
       });
       const service = new VacationV5ReturnFileService(origin.adapter, () => originDirectory);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items)
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items)
         .toEqual([{ ref: 'document_1', kind: 'case_document', decision: 'propose_update' }]);
       const baseline = listVacationV5OriginItemChanges(origin.adapter, handover.packageId, originDirectory).items
         .find((item) => item.ref === 'document_1')?.currentSha256 ?? null;
       const choice = [{ ref: 'document_1', action: 'accept_update' as const, expectedOriginSha256: baseline }];
       origin.raw.exec(`CREATE TRIGGER reject_document_update_ledger BEFORE INSERT ON case_handover_import_items
         WHEN NEW.local_entity_type = 'case_document' BEGIN SELECT RAISE(ABORT, 'update ledger failed'); END`);
-      expect(() => service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
-        .toThrow(/update ledger failed/);
+      await expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
+        .rejects.toThrow(/update ledger failed/);
       expect(origin.raw.prepare('SELECT storage_path FROM case_documents WHERE id = ?').get('source-document'))
         .toEqual({ storage_path: originalStored.storageReference });
       expect(fs.existsSync(originalStored.storagePath)).toBe(true);
       expect(fs.readdirSync(originDirectory, { recursive: true }).filter((entry) => String(entry).endsWith('.gsbvdoc')))
         .toHaveLength(1);
       origin.raw.exec('DROP TRIGGER reject_document_update_ledger');
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
         .toMatchObject({ acceptedCount: 1 });
       const document = origin.raw.prepare('SELECT * FROM case_documents WHERE id = ?').get('source-document') as Record<string, string>;
       expect(document.display_title).toBe('Überarbeitet');
@@ -144,7 +144,7 @@ describe('Format-5-Dokumentänderung', () => {
         profileId: deputyProfile.id, expiresAt: '2099-11-30T00:00:00.000Z',
         passphrase: 'lange Transport-Passphrase', capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter, () => deputyDirectory)
+      await new VacationV5FileService(deputy.adapter, () => deputyDirectory)
         .importFromFile(handoverPath, 'lange Transport-Passphrase');
       const revisedPlain = Buffer.from('Neues Protokoll – Sitzung', 'utf8');
       const revisedStored = await new DocumentContainerService().writeEncryptedContainer({ plain: revisedPlain,
@@ -160,11 +160,11 @@ describe('Format-5-Dokumentänderung', () => {
         capabilities, targetPath: returnPath,
       });
       const service = new VacationV5ReturnFileService(origin.adapter, () => originDirectory);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items)
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items)
         .toEqual([{ ref: 'generated_document_1', kind: 'generated_document', decision: 'propose_update' }]);
       const baseline = listVacationV5OriginItemChanges(origin.adapter, handover.packageId, originDirectory).items
         .find((item) => item.ref === 'generated_document_1')?.currentSha256 ?? null;
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', [
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', [
         { ref: 'generated_document_1', action: 'accept_update', expectedOriginSha256: baseline },
       ])).toMatchObject({ acceptedCount: 1 });
       const document = origin.raw.prepare('SELECT * FROM generated_documents WHERE id = ?').get('office-source') as Record<string, string>;

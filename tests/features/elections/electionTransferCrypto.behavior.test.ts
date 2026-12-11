@@ -7,29 +7,29 @@ function payload() {
 }
 
 describe('ElectionTransferCryptoAdapter', () => {
-  it('roundtrips a protected election package using the shared authenticated transfer primitive', () => {
+  it('roundtrips a protected election package using the shared authenticated transfer primitive', async () => {
     const adapter = new ElectionTransferCryptoAdapter();
     const source = payload();
-    const envelope = adapter.encrypt(source, 'eine ausreichend lange Wahlakten-Passphrase');
-    expect(adapter.decrypt(envelope, 'eine ausreichend lange Wahlakten-Passphrase')).toEqual(source);
+    const envelope = await adapter.encrypt(source, 'eine ausreichend lange Wahlakten-Passphrase');
+    expect(await adapter.decrypt(envelope, 'eine ausreichend lange Wahlakten-Passphrase')).toEqual(source);
   });
 
-  it('rejects a wrong passphrase and authenticated-envelope manipulation', () => {
+  it('rejects a wrong passphrase and authenticated-envelope manipulation', async () => {
     const adapter = new ElectionTransferCryptoAdapter();
-    const envelope = adapter.encrypt(payload(), 'eine ausreichend lange Wahlakten-Passphrase');
-    expect(() => adapter.decrypt(envelope, 'falsche ausreichend lange Passphrase')).toThrow();
-    expect(() => adapter.decrypt({ ...envelope, packageId: 'election_manipulated' }, 'eine ausreichend lange Wahlakten-Passphrase')).toThrow();
+    const envelope = await adapter.encrypt(payload(), 'eine ausreichend lange Wahlakten-Passphrase');
+    await expect(adapter.decrypt(envelope, 'falsche ausreichend lange Passphrase')).rejects.toThrow();
+    await expect(adapter.decrypt({ ...envelope, packageId: 'election_manipulated' }, 'eine ausreichend lange Wahlakten-Passphrase')).rejects.toThrow();
   });
 
-  it('rejects unsupported format versions and weakened KDF parameters before decryption', () => {
+  it('rejects unsupported format versions and weakened KDF parameters before decryption', async () => {
     const adapter = new ElectionTransferCryptoAdapter();
     const passphrase = 'eine ausreichend lange Wahlakten-Passphrase';
-    const envelope = adapter.encrypt(payload(), passphrase);
+    const envelope = await adapter.encrypt(payload(), passphrase);
     expect(envelope.crypto.kdf).toBe('scrypt');
     if (envelope.crypto.kdf !== 'scrypt') throw new Error('Test erwartet ein scrypt-Envelope.');
 
-    expect(() => adapter.decrypt({ ...envelope, version: envelope.version + 1 }, passphrase)).toThrow();
-    expect(() => adapter.decrypt({
+    await expect(adapter.decrypt({ ...envelope, version: envelope.version + 1 }, passphrase)).rejects.toThrow();
+    await expect(adapter.decrypt({
       ...envelope,
       crypto: {
         algorithm: 'aes-256-gcm',
@@ -39,14 +39,14 @@ describe('ElectionTransferCryptoAdapter', () => {
         iv: envelope.crypto.iv,
         tag: envelope.crypto.tag,
       },
-    }, passphrase)).toThrow();
+    }, passphrase)).rejects.toThrow();
   });
 
-  it('rejects a payload whose manifest no longer authenticates every transferred entity', () => {
+  it('rejects a payload whose manifest no longer authenticates every transferred entity', async () => {
     const adapter = new ElectionTransferCryptoAdapter();
     const source = payload();
     source.data.sbv_elections = [{ id: 'election-1', status: 'voting' }];
 
-    expect(() => adapter.encrypt(source, 'eine ausreichend lange Wahlakten-Passphrase')).toThrow();
+    await expect(adapter.encrypt(source, 'eine ausreichend lange Wahlakten-Passphrase')).rejects.toThrow();
   });
 });

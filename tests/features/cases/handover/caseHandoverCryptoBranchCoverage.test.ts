@@ -27,8 +27,8 @@ function payloadText(packageId: string): string {
   });
 }
 
-function envelope(): CaseHandoverEnvelopeV2 {
-  return encryptCaseHandoverPayloadV2({
+async function envelope(): Promise<CaseHandoverEnvelopeV2> {
+  return await encryptCaseHandoverPayloadV2({
     payloadText: payloadText('handover_branch_crypto'),
     passphrase,
     packageId: 'handover_branch_crypto',
@@ -38,8 +38,8 @@ function envelope(): CaseHandoverEnvelopeV2 {
 }
 
 describe('case handover crypto branch coverage 0.9.2', () => {
-  it('validiert v2-Envelope strikt vor der Entschluesselung', () => {
-    const valid = envelope();
+  it('validiert v2-Envelope strikt vor der Entschluesselung', async () => {
+    const valid = await envelope();
     expect(assertCaseHandoverEnvelope(valid)).toMatchObject({ version: CASE_HANDOVER_VERSION, packageId: 'handover_branch_crypto' });
 
     expect(() => assertCaseHandoverEnvelope(null)).toThrow('kein gültiger Übergabe-Envelope');
@@ -58,19 +58,19 @@ describe('case handover crypto branch coverage 0.9.2', () => {
     expect(() => assertCaseHandoverEnvelope({ ...valid, integrity: { ...valid.integrity, ciphertextSha256: '' } })).toThrow('ciphertextSha256');
   });
 
-  it('bindet kryptografische Headerdaten, Integritaetswerte und Payload an die Passphrase', () => {
-    const valid = envelope();
+  it('bindet kryptografische Headerdaten, Integritaetswerte und Payload an die Passphrase', async () => {
+    const valid = await envelope();
     const parsed = assertCaseHandoverEnvelope(valid);
 
-    expect(decryptCaseHandoverEnvelope(parsed, passphrase)).toMatchObject({ formatVersion: CASE_HANDOVER_VERSION, legacyFormat: false, algorithm: 'aes-256-gcm' });
-    expect(() => decryptCaseHandoverEnvelope(parsed, 'falsche Passphrase')).toThrow();
-    expect(() => decryptCaseHandoverEnvelope({ ...valid, integrity: { ...valid.integrity, aadSha256: '0'.repeat(64) } }, passphrase)).toThrow('manipuliert');
-    expect(() => decryptCaseHandoverEnvelope({ ...valid, integrity: { ...valid.integrity, ciphertextSha256: '0'.repeat(64) } }, passphrase)).toThrow('manipuliert');
-    expect(() => decryptCaseHandoverEnvelope({ ...valid, crypto: { ...valid.crypto, iv: Buffer.alloc(12).toString('base64') } }, passphrase)).toThrow();
+    expect(await decryptCaseHandoverEnvelope(parsed, passphrase)).toMatchObject({ formatVersion: CASE_HANDOVER_VERSION, legacyFormat: false, algorithm: 'aes-256-gcm' });
+    await expect(decryptCaseHandoverEnvelope(parsed, 'falsche Passphrase')).rejects.toThrow();
+    await expect(decryptCaseHandoverEnvelope({ ...valid, integrity: { ...valid.integrity, aadSha256: '0'.repeat(64) } }, passphrase)).rejects.toThrow('manipuliert');
+    await expect(decryptCaseHandoverEnvelope({ ...valid, integrity: { ...valid.integrity, ciphertextSha256: '0'.repeat(64) } }, passphrase)).rejects.toThrow('manipuliert');
+    await expect(decryptCaseHandoverEnvelope({ ...valid, crypto: { ...valid.crypto, iv: Buffer.alloc(12).toString('base64') } }, passphrase)).rejects.toThrow();
   });
 
-  it('akzeptiert Legacy-v1-Envelope formal, lehnt aber unvollstaendige Legacy-Header ab', () => {
-    const valid = envelope();
+  it('akzeptiert Legacy-v1-Envelope formal, lehnt aber unvollstaendige Legacy-Header ab', async () => {
+    const valid = await envelope();
     const legacy = {
       format: CASE_HANDOVER_FORMAT,
       version: CASE_HANDOVER_LEGACY_VERSION,

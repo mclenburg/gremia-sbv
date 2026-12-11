@@ -68,7 +68,7 @@ describe('ausdrücklicher Legacy-Export', () => {
 
     expect(JSON.parse(fs.readFileSync(filePath, 'utf8'))).toMatchObject({ version: 2, recipientBinding: { targetKeyFingerprint: recipient.keyFingerprint } });
     const receiver = new CaseHandoverService(target, () => temporaryRoot);
-    expect(receiver.inspect(filePath, passphrase)).toMatchObject({ integrity: { formatVersion: 2, legacyFormat: true }, legacyImportConfirmationRequired: true });
+    expect(await receiver.inspect(filePath, passphrase)).toMatchObject({ integrity: { formatVersion: 2, legacyFormat: true }, legacyImportConfirmationRequired: true });
     await expect(receiver.importFromFile({ filePath, passphrase, mode: 'create_new' })).rejects.toThrow(/Altformat/);
     expect((await receiver.importFromFile({ filePath, passphrase, mode: 'create_new', allowLegacyPackage: true })).createdCaseIds).toHaveLength(1);
   });

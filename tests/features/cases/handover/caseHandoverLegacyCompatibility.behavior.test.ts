@@ -13,7 +13,7 @@ afterEach(() => {
   while (temporaryRoots.length) fs.rmSync(temporaryRoots.pop()!, { recursive: true, force: true });
 });
 
-function legacyV2File(): { filePath: string; passphrase: string } {
+async function legacyV2File(): Promise<{ filePath: string; passphrase: string }> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gremia-handover-v2-'));
   temporaryRoots.push(root);
   const passphrase = 'Altes aber bekanntes Übergabepaket';
@@ -29,7 +29,7 @@ function legacyV2File(): { filePath: string; passphrase: string } {
     cases: [{ ref: 'case_1', data: { id: 'source-case', case_number: 'ALT-1', display_name: 'Altbestand', category: 'sonstiges', status: 'offen' } }],
     protectedPersons: [], notes: [], measures: [], measureNotes: [], deadlines: [], documents: [],
   };
-  const envelope = encryptAuthenticatedTransferPayload({
+  const envelope = await encryptAuthenticatedTransferPayload({
     format: CASE_HANDOVER_FORMAT,
     version: CASE_HANDOVER_TARGET_BOUND_LEGACY_VERSION,
     packageId,
@@ -46,10 +46,10 @@ describe('Fallübergabe – abgesicherte Altformat-Kompatibilität', () => {
   it('prüft Version 2, schreibt aber erst nach ausdrücklicher Altformat-Freigabe', async () => {
     const database = await openTestDatabase();
     database.exec(fs.readFileSync('database/schema.sql', 'utf8'));
-    const transfer = legacyV2File();
+    const transfer = await legacyV2File();
     const service = new CaseHandoverService(database, () => path.join(path.dirname(transfer.filePath), 'data'));
 
-    const inspection = service.inspect(transfer.filePath, transfer.passphrase);
+    const inspection = await service.inspect(transfer.filePath, transfer.passphrase);
     expect(inspection).toMatchObject({
       valid: true,
       legacyImportConfirmationRequired: true,

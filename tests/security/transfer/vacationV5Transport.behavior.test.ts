@@ -20,7 +20,7 @@ function identity() {
 }
 
 describe('Format-5-Transport', () => {
-  it('bindet eine Rückgabe an Ausgangspaket, Ziel und Herkunftsnachweis', () => {
+  it('bindet eine Rückgabe an Ausgangspaket, Ziel und Herkunftsnachweis', async () => {
     const sender = identity(); const target = identity();
     try {
       const capabilities = { protocolVersion: 1 as const, readFormats: [1, 2, 3, 4, 5], writeFormats: [2, 4, 5],
@@ -32,27 +32,27 @@ describe('Format-5-Transport', () => {
       { ref: 'return_meeting_1', kind: 'meeting', operation: 'upsert', deputyBaselineSha256: null,
         deputyCurrentSha256: 'c'.repeat(64),
         data: { meeting_type: 'other', title: 'Neu', starts_at: '2099-11-21', status: 'draft' } }];
-      const envelope = sealVacationV5ReturnTransport({ packageId: 'handover_return_v5',
+      const envelope = await sealVacationV5ReturnTransport({ packageId: 'handover_return_v5',
         sourcePackageId: 'handover_source_v5', expiresAt: '2099-11-30', changes,
         capabilities, passphrase: 'lange Transport-Passphrase', sender: sender.privateIdentity,
         target: target.privateIdentity });
-      const opened = openVacationV5ReturnTransport(envelope, 'lange Transport-Passphrase',
+      const opened = await openVacationV5ReturnTransport(envelope, 'lange Transport-Passphrase',
         target.privateIdentity, sender.privateIdentity);
       expect(opened.sourcePackageId).toBe('handover_source_v5');
       expect(opened.changes).toEqual(changes);
       expect(JSON.stringify(envelope)).not.toContain('Geändert');
-      expect(() => openVacationV5ReturnTransport({ ...envelope, senderProof: {
+      await expect(openVacationV5ReturnTransport({ ...envelope, senderProof: {
         ...envelope.senderProof, packageType: 'vacation_handover' } }, 'lange Transport-Passphrase',
-      target.privateIdentity, sender.privateIdentity)).toThrow();
-      expect(() => sealVacationV5ReturnTransport({ packageId: 'handover_return_other',
+      target.privateIdentity, sender.privateIdentity)).rejects.toThrow();
+      await expect(sealVacationV5ReturnTransport({ packageId: 'handover_return_other',
         sourcePackageId: 'handover_source_v5', expiresAt: '2099-11-30', changes,
         capabilities: { ...capabilities, features: ['manual_capability_exchange'] },
         passphrase: 'lange Transport-Passphrase', sender: sender.privateIdentity,
-        target: target.privateIdentity })).toThrow();
+        target: target.privateIdentity })).rejects.toThrow();
     } finally { sender.raw.close(); target.raw.close(); }
   });
 
-  it('verschlüsselt und authentisiert Fall- und fallfreie Abschnitte gemeinsam', () => {
+  it('verschlüsselt und authentisiert Fall- und fallfreie Abschnitte gemeinsam', async () => {
     const sender = identity(); const target = identity();
     try {
       const sections = [
@@ -66,17 +66,17 @@ describe('Format-5-Transport', () => {
       const capabilities = { protocolVersion: 1 as const, readFormats: [1, 2, 3, 4, 5], writeFormats: [2, 4, 5],
         features: ['manual_capability_exchange', 'vacation_scope_v5'], buildVersion: '0.9.9', revision: 1,
         issuedAt: '2026-11-11T10:00:00.000Z' };
-      const envelope = sealVacationV5Transport({ packageId: 'handover_v5_mixed', expiresAt: '2099-11-30',
+      const envelope = await sealVacationV5Transport({ packageId: 'handover_v5_mixed', expiresAt: '2099-11-30',
         sections, capabilities, passphrase: 'lange Transport-Passphrase', sender: sender.privateIdentity, target: target.privateIdentity });
-      expect(openVacationV5Transport(envelope, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity).sections)
+      expect((await openVacationV5Transport(envelope, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).sections)
         .toEqual(sections);
       expect(JSON.stringify(envelope)).not.toContain('Anfrage');
-      expect(() => openVacationV5Transport({ ...envelope, senderProof: { ...envelope.senderProof, manifestSha256: 'a'.repeat(64) } },
-        'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).toThrow();
+      await expect(openVacationV5Transport({ ...envelope, senderProof: { ...envelope.senderProof, manifestSha256: 'a'.repeat(64) } },
+        'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).rejects.toThrow();
     } finally { sender.raw.close(); target.raw.close(); }
   });
 
-  it('öffnet nur ein unverändertes, zielgebundenes und bekanntes Paket mit geprüftem Manifest', () => {
+  it('öffnet nur ein unverändertes, zielgebundenes und bekanntes Paket mit geprüftem Manifest', async () => {
     const sender = identity(); const target = identity(); const stranger = identity();
     try {
       const capabilities = { protocolVersion: 1 as const, readFormats: [1, 2, 3, 4, 5], writeFormats: [2, 4, 5],
@@ -84,16 +84,16 @@ describe('Format-5-Transport', () => {
       const sections = [{ type: 'meeting', schemaVersion: 1, count: 1, items: [{ ref: 'meeting_1', data: {
         meeting_type: 'other', title: 'Sitzung', starts_at: '2099-11-20', status: 'draft',
       } }] }];
-      const envelope = sealVacationV5Transport({ packageId: 'handover_v5_roundtrip', expiresAt: '2099-11-30T00:00:00.000Z',
+      const envelope = await sealVacationV5Transport({ packageId: 'handover_v5_roundtrip', expiresAt: '2099-11-30T00:00:00.000Z',
         sections, capabilities, passphrase: 'lange Transport-Passphrase', sender: sender.privateIdentity, target: target.privateIdentity });
-      expect(openVacationV5Transport(envelope, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity).sections).toEqual(sections);
-      expect(() => openVacationV5Transport(envelope, 'falsch', target.privateIdentity, sender.privateIdentity)).toThrow();
-      expect(() => openVacationV5Transport(envelope, 'lange Transport-Passphrase', stranger.privateIdentity, sender.privateIdentity)).toThrow();
-      expect(() => openVacationV5Transport(envelope, 'lange Transport-Passphrase', target.privateIdentity, stranger.privateIdentity)).toThrow();
-      expect(() => openVacationV5Transport({ ...envelope, senderProof: { ...envelope.senderProof, manifestSha256: 'f'.repeat(64) } }, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).toThrow();
-      expect(() => openVacationV5Transport({ ...envelope, unexpected: 'data' }, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).toThrow();
-      expect(() => openVacationV5Transport({ ...envelope, crypto: { ...envelope.crypto, kdfParams: { ...envelope.crypto.kdfParams, extra: 1 } } },
-        'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).toThrow();
+      expect((await openVacationV5Transport(envelope, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).sections).toEqual(sections);
+      await expect(openVacationV5Transport(envelope, 'falsch', target.privateIdentity, sender.privateIdentity)).rejects.toThrow();
+      await expect(openVacationV5Transport(envelope, 'lange Transport-Passphrase', stranger.privateIdentity, sender.privateIdentity)).rejects.toThrow();
+      await expect(openVacationV5Transport(envelope, 'lange Transport-Passphrase', target.privateIdentity, stranger.privateIdentity)).rejects.toThrow();
+      await expect(openVacationV5Transport({ ...envelope, senderProof: { ...envelope.senderProof, manifestSha256: 'f'.repeat(64) } }, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).rejects.toThrow();
+      await expect(openVacationV5Transport({ ...envelope, unexpected: 'data' }, 'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).rejects.toThrow();
+      await expect(openVacationV5Transport({ ...envelope, crypto: { ...envelope.crypto, kdfParams: { ...envelope.crypto.kdfParams, extra: 1 } } },
+        'lange Transport-Passphrase', target.privateIdentity, sender.privateIdentity)).rejects.toThrow();
       expect(JSON.stringify(envelope)).not.toContain('PRIVATE KEY');
       expect(JSON.stringify(envelope)).not.toContain('Sitzung');
     } finally { sender.raw.close(); target.raw.close(); stranger.raw.close(); }

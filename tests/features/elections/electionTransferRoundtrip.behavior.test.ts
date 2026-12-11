@@ -93,7 +93,7 @@ function seedClosedElection(db: DatabaseAdapter) {
 }
 
 describe('ElectionTransferService 0.9.7-D protected archive transfer', () => {
-  it('roundtrips the fachliche election state into an independent instance with ID remapping and local audit separation', () => {
+  it('roundtrips the fachliche election state into an independent instance with ID remapping and local audit separation', async () => {
     const source = database();
     const seeded = seedClosedElection(source.db);
     const sourceAuditCount = Number((source.raw.prepare('SELECT COUNT(*) AS count FROM personal_data_audit_log').get() as { count: number }).count);
@@ -101,13 +101,13 @@ describe('ElectionTransferService 0.9.7-D protected archive transfer', () => {
     const target = database();
     const targetIdentity = transferIdentity(target.db);
     const passphrase = 'eine ausreichend lange Wahlakten-Passphrase';
-    const envelope = sourceTransfer.export(seeded.election.id, 'source-vault-id', passphrase, targetIdentity.token);
+    const envelope = await sourceTransfer.export(seeded.election.id, 'source-vault-id', passphrase, targetIdentity.token);
     const targetTransfer = new ElectionTransferService(target.db);
-    expect(targetTransfer.inspect(envelope, passphrase)).toMatchObject({ electionId: seeded.election.id, formatVersion: 1 });
+    expect(await targetTransfer.inspect(envelope, passphrase)).toMatchObject({ electionId: seeded.election.id, formatVersion: 1 });
 
     // Deliberate local data ensures import cannot assume an empty target namespace.
     const local = new SbvElectionService(target.db).create({ kind: 'extraordinary_no_sbv', triggerReason: 'lokal' });
-    const imported = targetTransfer.import(envelope, passphrase);
+    const imported = await targetTransfer.import(envelope, passphrase);
     expect(imported.electionId).not.toBe(seeded.election.id);
     expect(imported.electionId).not.toBe(local.id);
 
@@ -137,11 +137,11 @@ describe('ElectionTransferService 0.9.7-D protected archive transfer', () => {
     expect(targetAuditRows.length).toBeLessThan(sourceAuditCount);
 
     const sourceIdentity = transferIdentity(source.db);
-    const reExport = targetTransfer.export(imported.electionId, 'target-vault-id', passphrase, sourceIdentity.token);
-    expect(sourceTransfer.inspect(reExport, passphrase)).toMatchObject({ electionId: imported.electionId, formatVersion: 1 });
+    const reExport = await targetTransfer.export(imported.electionId, 'target-vault-id', passphrase, sourceIdentity.token);
+    expect(await sourceTransfer.inspect(reExport, passphrase)).toMatchObject({ electionId: imported.electionId, formatVersion: 1 });
   });
 
-  it('rolls back all target rows when a protected package contains a broken internal reference', () => {
+  it('rolls back all target rows when a protected package contains a broken internal reference', async () => {
     const source = database();
     const seeded = seedClosedElection(source.db);
     const transfer = new ElectionTransferService(source.db);
@@ -149,18 +149,18 @@ describe('ElectionTransferService 0.9.7-D protected archive transfer', () => {
     const passphrase = 'eine ausreichend lange Wahlakten-Passphrase';
     const target = database();
     const targetIdentity = transferIdentity(target.db);
-    const validEnvelope = transfer.export(seeded.election.id, 'source-vault-id', passphrase, targetIdentity.token);
-    const payload = crypto.decrypt(validEnvelope, passphrase, targetIdentity.privateIdentity);
+    const validEnvelope = await transfer.export(seeded.election.id, 'source-vault-id', passphrase, targetIdentity.token);
+    const payload = await crypto.decrypt(validEnvelope, passphrase, targetIdentity.privateIdentity);
     payload.data.sbv_election_proposal_candidates = [{
       id: 'broken-link', proposal_id: 'missing-proposal', candidate_id: seeded.representative.id,
       office_type: 'representative', created_at: '2026-08-20T00:00:00.000Z',
     }];
     const item = payload.manifest.items.find((entry) => entry.ref === 'sbv_election_proposal_candidates')!;
     item.sha256 = sha256Canonical(payload.data.sbv_election_proposal_candidates);
-    const malformedEnvelope = crypto.encrypt(payload, passphrase, targetIdentity.publicIdentity);
+    const malformedEnvelope = await crypto.encrypt(payload, passphrase, targetIdentity.publicIdentity);
 
     const targetTransfer = new ElectionTransferService(target.db);
-    expect(() => targetTransfer.import(malformedEnvelope, passphrase)).toThrow(/Wahlvorschlag-Referenz/);
+    await expect(targetTransfer.import(malformedEnvelope, passphrase)).rejects.toThrow(/Wahlvorschlag-Referenz/);
     expect(target.raw.prepare('SELECT COUNT(*) AS count FROM sbv_elections').get()).toMatchObject({ count: 0 });
     expect(target.raw.prepare('SELECT COUNT(*) AS count FROM sbv_election_transfer_imports').get()).toMatchObject({ count: 0 });
     expect(target.raw.prepare('SELECT COUNT(*) AS count FROM personal_data_audit_log').get()).toMatchObject({ count: 0 });

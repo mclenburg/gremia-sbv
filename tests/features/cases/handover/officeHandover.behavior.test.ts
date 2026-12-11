@@ -129,7 +129,7 @@ describe('P2 – Amtsübergabe', () => {
       },
     });
 
-    const inspection = targetService.inspect(packagePath, passphrase);
+    const inspection = await targetService.inspect(packagePath, passphrase);
     expect(inspection.packageType).toBe('office_handover');
     expect(inspection.expiresAt).toBeUndefined();
     expect(inspection.officeScope?.activityJournalIncluded).toBe(false);

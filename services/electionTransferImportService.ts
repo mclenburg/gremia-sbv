@@ -22,8 +22,8 @@ export type ElectionTransferImporter = (payload: ElectionTransferPayload, contex
 export class ElectionTransferImportService {
   constructor(private readonly database: DatabaseAdapter, private readonly crypto = new ElectionTransferCryptoAdapter()) {}
 
-  importAtomically(envelope: ElectionTransferEnvelope, passphrase: string, importer: ElectionTransferImporter): ElectionTransferImportResult {
-    const payload = this.crypto.decrypt(envelope, passphrase, this.localIdentityFor(envelope));
+  async importAtomically(envelope: ElectionTransferEnvelope, passphrase: string, importer: ElectionTransferImporter): Promise<ElectionTransferImportResult> {
+    const payload = await this.crypto.decrypt(envelope, passphrase, this.localIdentityFor(envelope));
     const manifestHash = this.crypto.manifestHash(payload);
     const importId = randomUUID();
     const now = new Date().toISOString();

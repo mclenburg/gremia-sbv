@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { authenticateMobileTransfer, verifyMobileTransferOrigin } from '../../../services/mobileTransferOriginProof';
-import { encryptTargetBoundTransferPayload } from '../../../services/targetBoundTransferCrypto';
+import { encryptRecipientKeyOnlyTransferPayload } from '../../../services/targetBoundTransferCrypto';
 import { createTransferKeyFingerprint, formatTransferRecipientToken } from '../../../services/transferInstanceIdentityPolicy';
 
 function identity(instanceId: string) {
@@ -16,7 +16,7 @@ function identity(instanceId: string) {
 function fixture() {
   const mobile = identity('ABCDE');
   const desktop = identity('FGHJK');
-  const envelope = encryptTargetBoundTransferPayload({
+  const envelope = encryptRecipientKeyOnlyTransferPayload({
     format: 'gremia-sbv-mobile-return', version: 1, packageId: 'return-proof-test',
     createdAt: mobile.createdAt, payloadText: 'synthetic return', passphrase: '',
     recipient: desktop, protectionMode: 'recipient_key_only',

@@ -59,7 +59,7 @@ describe('Format-5-Verstoßdokumentrückgabe', () => {
         expiresAt: '2099-11-30T00:00:00.000Z', passphrase: 'lange Transport-Passphrase',
         capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter, () => deputyDirectory)
+      await new VacationV5FileService(deputy.adapter, () => deputyDirectory)
         .importFromFile(handoverPath, 'lange Transport-Passphrase');
       const deputyViolation = deputy.raw.prepare('SELECT id FROM sbv_participation_violations').get() as { id: string };
       const plain = Buffer.from('Verstoßdokument – Rückgabe', 'utf8');
@@ -84,11 +84,11 @@ describe('Format-5-Verstoßdokumentrückgabe', () => {
           { kind: 'generated_document', localId: 'new-violation-document' }],
       });
       const service = new VacationV5ReturnFileService(origin.adapter, () => originDirectory);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items).toEqual([
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items).toEqual([
         { ref: 'return_generated_document_1', kind: 'generated_document', decision: 'review_addition' },
         { ref: 'return_violation_document_link_1', kind: 'violation_document_link', decision: 'review_addition' },
       ]);
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', [
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', [
         { ref: 'return_generated_document_1', action: 'accept_addition', expectedOriginSha256: null },
         { ref: 'return_violation_document_link_1', action: 'accept_addition', expectedOriginSha256: null },
       ])).toMatchObject({ acceptedCount: 2 });

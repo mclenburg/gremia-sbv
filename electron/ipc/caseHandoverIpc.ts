@@ -105,7 +105,7 @@ export function registerCaseHandoverIpc(ipcMain: IpcMain, security: SecurityServ
     if (result.canceled || !result.filePaths[0]) return { canceled: true };
     const filePath = result.filePaths[0];
     const capability = issueSelectedFileCapability(filePath, SELECTED_FILE_PURPOSE.caseHandover);
-    return { canceled: false, filePath: capability.fileToken, fileName: capability.fileName, inspection: services.caseHandover().inspect(filePath, validatedPassphrase) };
+    return { canceled: false, filePath: capability.fileToken, fileName: capability.fileName, inspection: await services.caseHandover().inspect(filePath, validatedPassphrase) };
   });
 
   registerIpcHandler(ipcMain, IPC_CHANNELS.caseHandoverImport, async (_event, input: unknown) => {

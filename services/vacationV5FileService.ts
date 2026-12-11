@@ -125,7 +125,7 @@ export class VacationV5FileService {
     }
     const caseCount = sections.find((section) => section.type === 'case')?.count ?? 0;
     const sender = new TransferInstanceIdentityService(this.database).getPrivateIdentity();
-    const envelope = sealVacationV5Transport({ packageId: `handover_${randomUUID()}`, expiresAt: input.expiresAt,
+    const envelope = await sealVacationV5Transport({ packageId: `handover_${randomUUID()}`, expiresAt: input.expiresAt,
       sections, capabilities, passphrase: input.passphrase, sender, target,
       handoverNote: input.handoverNote });
     const confirmedProfile = checkedProfile(this.database, input.profileId, true);
@@ -156,8 +156,8 @@ export class VacationV5FileService {
       sectionCounts: sections.map((section) => ({ type: section.type, count: section.count })) };
   }
 
-  importFromFile(filePath: string, passphrase: string, expectedPackageId?: string): { importId: string; importedCount: number; packageId: string } {
-    const { payload, sender, recipient } = this.openPayloadFromFile(filePath, passphrase);
+  async importFromFile(filePath: string, passphrase: string, expectedPackageId?: string): Promise<{ importId: string; importedCount: number; packageId: string }> {
+    const { payload, sender, recipient } = await this.openPayloadFromFile(filePath, passphrase);
     if (expectedPackageId !== undefined && payload.packageId !== expectedPackageId) {
       throw new Error('Das ausgewählte Paket stimmt nicht mehr mit der bestätigten Vorschau überein.');
     }
@@ -166,12 +166,12 @@ export class VacationV5FileService {
     return { ...imported, packageId: payload.packageId };
   }
 
-  reviewFromFile(filePath: string, passphrase: string): {
+  async reviewFromFile(filePath: string, passphrase: string): Promise<{
     packageId: string; expiresAt: string; senderInstanceId: string; handoverNote?: string;
     sectionCounts: Array<{ type: string; count: number }>; documentCount: number; documentBytes: number;
     documents: Array<{ filename: string; owner: string; sizeBytes: number }>;
-  } {
-    const { payload } = this.openPayloadFromFile(filePath, passphrase);
+  }> {
+    const { payload } = await this.openPayloadFromFile(filePath, passphrase);
     const summary = summarizeVacationV5Sections(payload.sections);
     return { packageId: payload.packageId, expiresAt: payload.expiresAt,
       senderInstanceId: payload.origin.instanceId,
@@ -181,11 +181,11 @@ export class VacationV5FileService {
       documentBytes: summary.documentBytes, documents: summary.documents };
   }
 
-  private openPayloadFromFile(filePath: string, passphrase: string): {
+  private async openPayloadFromFile(filePath: string, passphrase: string): Promise<{
     payload: VacationV5Payload;
     sender: ReturnType<typeof parseTransferRecipientToken>;
     recipient: ReturnType<TransferInstanceIdentityService['getPrivateIdentity']>;
-  } {
+  }> {
     const file = inspectCaseHandoverFilePath(filePath);
     let parsed: unknown;
     try { parsed = JSON.parse(fs.readFileSync(file.filePath, 'utf8')) as unknown; }
@@ -199,7 +199,7 @@ export class VacationV5FileService {
     checkedProfile(this.database, profile.id, false);
     const sender = parseTransferRecipientToken(profile.recipient_token);
     const recipient = new TransferInstanceIdentityService(this.database).getPrivateIdentity();
-    const payload: VacationV5Payload = openVacationV5Transport(parsed, passphrase, recipient, sender);
+    const payload: VacationV5Payload = await openVacationV5Transport(parsed, passphrase, recipient, sender);
     if (!payload.capabilities.writeFormats.includes(5) || !payload.capabilities.features.includes('vacation_scope_v5')) {
       throw new Error('Die abgebende Instanz bietet Format 5 nicht an.');
     }

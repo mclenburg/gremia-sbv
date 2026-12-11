@@ -104,7 +104,7 @@ export class VacationV5ReturnFileService {
       throw new Error('Rückgabe weicht von der bestätigten Vorschau ab. Bitte erneut prüfen.');
     }
     const sender = new TransferInstanceIdentityService(this.database).getPrivateIdentity();
-    const envelope = sealVacationV5ReturnTransport({ packageId: `handover_${randomUUID()}`,
+    const envelope = await sealVacationV5ReturnTransport({ packageId: `handover_${randomUUID()}`,
       sourcePackageId: input.sourcePackageId, expiresAt: input.expiresAt, changes: collected.changes,
       capabilities: localCapabilities, passphrase: input.passphrase, sender, target });
     const confirmed = this.database.prepare<ProfileRow>('SELECT * FROM transfer_recipient_profiles WHERE id = ?').get(input.profileId);
@@ -140,17 +140,17 @@ export class VacationV5ReturnFileService {
       targetInstanceId: target.instanceId };
   }
 
-  previewFromFile(filePath: string, passphrase: string): {
+  async previewFromFile(filePath: string, passphrase: string): Promise<{
     packageId: string; sourcePackageId: string; exportId: string; items: VacationV5PlannedReturnItem[];
-  } {
-    const payload = this.openVerifiedPayload(filePath, passphrase);
+  }> {
+    const payload = await this.openVerifiedPayload(filePath, passphrase);
     const preview = previewVacationV5ReturnPayload(this.database, payload, this.dataDirectoryProvider());
     return { packageId: payload.packageId, sourcePackageId: payload.sourcePackageId,
       exportId: preview.exportId, items: preview.items };
   }
 
-  reviewFromFile(filePath: string, passphrase: string): VacationV5ReturnReview {
-    const payload = this.openVerifiedPayload(filePath, passphrase);
+  async reviewFromFile(filePath: string, passphrase: string): Promise<VacationV5ReturnReview> {
+    const payload = await this.openVerifiedPayload(filePath, passphrase);
     const directory = this.dataDirectoryProvider();
     const preview = previewVacationV5ReturnPayload(this.database, payload, directory);
     const origin = new Map(listVacationV5OriginItemChanges(this.database, payload.sourcePackageId,
@@ -171,13 +171,13 @@ export class VacationV5ReturnFileService {
       }) };
   }
 
-  importConfirmedFromFile(filePath: string, passphrase: string,
-    choices: readonly VacationV5ReturnChoice[]): { importId: string; acceptedCount: number; reviewedCount: number } {
-    const payload = this.openVerifiedPayload(filePath, passphrase);
+  async importConfirmedFromFile(filePath: string, passphrase: string,
+    choices: readonly VacationV5ReturnChoice[]): Promise<{ importId: string; acceptedCount: number; reviewedCount: number }> {
+    const payload = await this.openVerifiedPayload(filePath, passphrase);
     return importConfirmedVacationV5Return(this.database, payload, choices, this.dataDirectoryProvider());
   }
 
-  private openVerifiedPayload(filePath: string, passphrase: string): VacationV5ReturnPayload {
+  private async openVerifiedPayload(filePath: string, passphrase: string): Promise<VacationV5ReturnPayload> {
     const file = inspectCaseHandoverFilePath(filePath);
     let parsed: unknown;
     try { parsed = JSON.parse(fs.readFileSync(file.filePath, 'utf8')) as unknown; }

@@ -83,16 +83,16 @@ describe('Format-5-Dateiservice für fallfreie Arbeit', () => {
         passphrase: 'lange Transport-Passphrase', capabilities, targetPath: filePath });
       expect(exported.sectionCounts.map((entry) => entry.type))
         .toEqual(['violation', 'generated_document', 'violation_document_link']);
-      const review = new VacationV5FileService(target.adapter, () => targetDirectory)
+      const review = await new VacationV5FileService(target.adapter, () => targetDirectory)
         .reviewFromFile(filePath, 'lange Transport-Passphrase');
       expect(review).toMatchObject({ packageId: exported.packageId, senderInstanceId: source.identity.instanceId,
         handoverNote: 'Bitte zuerst den Verstoß prüfen.',
         documentCount: 1, documentBytes: plain.length,
         documents: [{ filename: 'anfrage.pdf', owner: 'Anfrage', sizeBytes: plain.length }] });
       expect(target.raw.prepare('SELECT COUNT(*) AS count FROM case_handover_imports').get()).toMatchObject({ count: 0 });
-      expect(() => new VacationV5FileService(target.adapter, () => targetDirectory)
-        .importFromFile(filePath, 'lange Transport-Passphrase', 'anderes-paket')).toThrow(/Vorschau/);
-      new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase');
+      await expect(new VacationV5FileService(target.adapter, () => targetDirectory)
+        .importFromFile(filePath, 'lange Transport-Passphrase', 'anderes-paket')).rejects.toThrow(/Vorschau/);
+      await new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase');
       const importedMetadata = target.raw.prepare('SELECT metadata_json FROM case_handover_imports WHERE package_id = ?')
         .get(exported.packageId) as { metadata_json: string };
       expect(JSON.parse(importedMetadata.metadata_json)).toMatchObject({ handoverNote: 'Bitte zuerst den Verstoß prüfen.' });
@@ -142,13 +142,13 @@ describe('Format-5-Dateiservice für fallfreie Arbeit', () => {
       expect(fs.readFileSync(filePath, 'utf8')).not.toContain('Protokoll mit Umlauten');
       target.raw.exec(`CREATE TRIGGER reject_office_link BEFORE INSERT ON sbv_workflow_document_links
         BEGIN SELECT RAISE(ABORT, 'link failed'); END`);
-      expect(() => new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase'))
-        .toThrow(/link failed/);
+      await expect(new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase'))
+        .rejects.toThrow(/link failed/);
       expect(target.raw.prepare('SELECT COUNT(*) AS count FROM generated_documents').get()).toEqual({ count: 0 });
       expect(fs.existsSync(targetDirectory) ? fs.readdirSync(targetDirectory, { recursive: true }).filter((name) =>
         String(name).endsWith('.gsbvdoc')) : []).toEqual([]);
       target.raw.exec('DROP TRIGGER reject_office_link');
-      const imported = new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase');
+      const imported = await new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase');
       expect(imported.importedCount).toBe(3);
       const linked = target.raw.prepare(`SELECT d.*, l.owner_id FROM generated_documents d
         JOIN sbv_workflow_document_links l ON l.document_id = d.id`).get() as Record<string, string>;
@@ -200,7 +200,7 @@ describe('Format-5-Dateiservice für fallfreie Arbeit', () => {
       });
       expect(exported.sectionCounts).toEqual([{ type: 'case', count: 1 }, { type: 'case_document', count: 1 }]);
       expect(fs.readFileSync(filePath, 'utf8')).not.toContain('Vertraulicher Dokumentinhalt');
-      const imported = new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase');
+      const imported = await new VacationV5FileService(target.adapter, () => targetDirectory).importFromFile(filePath, 'lange Transport-Passphrase');
       expect(imported.importedCount).toBe(2);
       const document = target.raw.prepare('SELECT storage_path, document_key, iv, auth_tag, sha256 FROM case_documents').get() as {
         storage_path: string; document_key: string; iv: string; auth_tag: string; sha256: string;
@@ -231,7 +231,7 @@ describe('Format-5-Dateiservice für fallfreie Arbeit', () => {
         expiresAt: '2099-11-30T00:00:00.000Z', passphrase: 'lange Transport-Passphrase', capabilities, targetPath: filePath,
       });
       expect(exported.sectionCounts).toEqual([{ type: 'case', count: 1 }]);
-      const imported = new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase');
+      const imported = await new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase');
       expect(imported.importedCount).toBe(1);
       expect(target.raw.prepare('SELECT created_case_count, metadata_json FROM case_handover_imports').get())
         .toMatchObject({ created_case_count: 1, metadata_json: JSON.stringify({ formatVersion: 5,
@@ -265,13 +265,13 @@ describe('Format-5-Dateiservice für fallfreie Arbeit', () => {
         .toEqual({ case_count: 1 });
       target.raw.exec(`CREATE TRIGGER reject_case_copy BEFORE INSERT ON case_handover_import_items
         WHEN NEW.local_entity_type = 'case' BEGIN SELECT RAISE(ABORT, 'case copy failed'); END`);
-      expect(() => new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase'))
-        .toThrow(/case copy failed/);
+      await expect(new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase'))
+        .rejects.toThrow(/case copy failed/);
       expect(target.raw.prepare('SELECT COUNT(*) AS count FROM sbv_meetings').get()).toEqual({ count: 0 });
       expect(target.raw.prepare('SELECT COUNT(*) AS count FROM cases').get()).toEqual({ count: 0 });
       expect(target.raw.prepare('SELECT COUNT(*) AS count FROM case_handover_imports').get()).toEqual({ count: 0 });
       target.raw.exec('DROP TRIGGER reject_case_copy');
-      const imported = new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase');
+      const imported = await new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase');
       expect(imported.importedCount).toBe(2);
       expect(target.raw.prepare('SELECT display_name FROM cases').get()).toEqual({ display_name: '[Übergabe] Anfrage' });
       expect(target.raw.prepare('SELECT title FROM sbv_meetings').get()).toEqual({ title: 'Sitzung' });
@@ -296,16 +296,16 @@ describe('Format-5-Dateiservice für fallfreie Arbeit', () => {
       expect(source.raw.prepare('SELECT format_version, target_key_fingerprint FROM case_handover_exports WHERE package_id = ?').get(exported.packageId))
         .toEqual({ format_version: 5, target_key_fingerprint: target.identity.keyFingerprint });
       expect(fs.readFileSync(filePath, 'utf8')).not.toContain('Sitzung');
-      expect(() => new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase')).toThrow(/nicht als Gegeninstanz bekannt/);
+      await expect(new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase')).rejects.toThrow(/nicht als Gegeninstanz bekannt/);
       const senderProfile = new TransferRecipientProfileService(target.adapter).save({ label: 'Abgebende SBV',
         recipientToken: formatTransferRecipientToken(source.identity) });
-      expect(() => new VacationV5FileService(target.adapter).importFromFile(filePath, 'falsche Passphrase')).toThrow();
-      const imported = new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase');
+      await expect(new VacationV5FileService(target.adapter).importFromFile(filePath, 'falsche Passphrase')).rejects.toThrow();
+      const imported = await new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase');
       expect(imported.importedCount).toBe(1);
       expect(target.raw.prepare('SELECT title FROM sbv_meetings').get()).toEqual({ title: 'Sitzung' });
       expect(target.raw.prepare('SELECT origin_key_fingerprint, target_key_fingerprint FROM case_handover_imports WHERE package_id = ?').get(exported.packageId))
         .toEqual({ origin_key_fingerprint: source.identity.keyFingerprint, target_key_fingerprint: target.identity.keyFingerprint });
-      expect(() => new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase')).toThrow(/bereits importiert/);
+      await expect(new VacationV5FileService(target.adapter).importFromFile(filePath, 'lange Transport-Passphrase')).rejects.toThrow(/bereits importiert/);
       expect(senderProfile.active).toBe(true);
     } finally { source.raw.close(); target.raw.close(); fs.rmSync(directory, { recursive: true, force: true }); }
   });

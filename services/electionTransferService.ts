@@ -38,9 +38,9 @@ export class ElectionTransferService {
     this.importer = new ElectionTransferImportService(database, this.crypto);
   }
 
-  export(electionId: string, sourceVaultId: string, passphrase: string, targetRecipientToken: string): ElectionTransferEnvelope {
+  async export(electionId: string, sourceVaultId: string, passphrase: string, targetRecipientToken: string): Promise<ElectionTransferEnvelope> {
     const payload = this.createPayloadForEmbedding(electionId, sourceVaultId);
-    const envelope = this.crypto.encrypt(payload, passphrase, parseTransferRecipientToken(targetRecipientToken));
+    const envelope = await this.crypto.encrypt(payload, passphrase, parseTransferRecipientToken(targetRecipientToken));
     this.auditExport(electionId, payload);
     return envelope;
   }
@@ -48,7 +48,7 @@ export class ElectionTransferService {
 
   async exportToFile(electionId: string, sourceVaultId: string, passphrase: string, targetRecipientToken: string, targetPath: string): Promise<ElectionTransferInspection> {
     const payload = this.createPayloadForEmbedding(electionId, sourceVaultId);
-    const envelope = this.crypto.encrypt(payload, passphrase, parseTransferRecipientToken(targetRecipientToken));
+    const envelope = await this.crypto.encrypt(payload, passphrase, parseTransferRecipientToken(targetRecipientToken));
     this.auditExport(electionId, payload);
     await fs.promises.writeFile(targetPath, JSON.stringify(envelope, null, 2), { mode: OWNER_ONLY_FILE_MODE });
     await restrictFileToOwner(targetPath);
@@ -74,8 +74,8 @@ export class ElectionTransferService {
     return parsed as ElectionTransferEnvelope;
   }
 
-  inspect(envelope: ElectionTransferEnvelope, passphrase: string): ElectionTransferInspection {
-    return this.inspectPayload(this.crypto.decrypt(envelope, passphrase, this.localIdentityFor(envelope)));
+  async inspect(envelope: ElectionTransferEnvelope, passphrase: string): Promise<ElectionTransferInspection> {
+    return this.inspectPayload(await this.crypto.decrypt(envelope, passphrase, this.localIdentityFor(envelope)));
   }
 
   import(envelope: ElectionTransferEnvelope, passphrase: string) {

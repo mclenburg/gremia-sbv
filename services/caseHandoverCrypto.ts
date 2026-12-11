@@ -166,16 +166,16 @@ export function assertCaseHandoverEnvelope(value: unknown): CaseHandoverEnvelope
   throw new Error('Nicht unterstütztes Fallübergabeformat.');
 }
 
-export function encryptCaseHandoverPayloadV2(args: {
+export async function encryptCaseHandoverPayloadV2(args: {
   payloadText: string;
   passphrase: string;
   packageId: string;
   createdAt: string;
   expiresAt?: string;
-}): CaseHandoverEnvelopeV2 {
+}): Promise<CaseHandoverEnvelopeV2> {
   const salt = randomBytes(16);
   const iv = randomBytes(12);
-  const key = deriveTransferKey(args.passphrase, salt, CURRENT_TRANSFER_SCRYPT_PARAMS);
+  const key = await deriveTransferKey(args.passphrase, salt, CURRENT_TRANSFER_SCRYPT_PARAMS);
   try {
     const header = {
       format: CASE_HANDOVER_FORMAT,
@@ -213,11 +213,11 @@ export function encryptCaseHandoverPayloadV2(args: {
   }
 }
 
-export function decryptCaseHandoverEnvelope(envelope: CaseHandoverEnvelope, passphrase: string, localIdentity?: TransferInstancePrivateIdentity): DecryptedTransferPayload {
+export async function decryptCaseHandoverEnvelope(envelope: CaseHandoverEnvelope, passphrase: string, localIdentity?: TransferInstancePrivateIdentity): Promise<DecryptedTransferPayload> {
   if ('crypto' in envelope) {
     if (envelope.recipientBinding) {
       if (!localIdentity) throw new Error('Dieses Fallübergabepaket ist zielgebunden. Die lokale Transfer-Identität konnte nicht geprüft werden.');
-      const decrypted = decryptTargetBoundTransferPayload(envelope as TargetBoundTransferEnvelope, passphrase, localIdentity, {
+      const decrypted = await decryptTargetBoundTransferPayload(envelope as TargetBoundTransferEnvelope, passphrase, localIdentity, {
         format: CASE_HANDOVER_FORMAT,
         version: envelope.version,
       });
@@ -226,7 +226,7 @@ export function decryptCaseHandoverEnvelope(envelope: CaseHandoverEnvelope, pass
     const salt = Buffer.from(envelope.crypto.salt, 'base64');
     const iv = Buffer.from(envelope.crypto.iv, 'base64');
     if (envelope.crypto.kdf !== 'scrypt') throw new Error('Nicht unterstützte Übergabekryptografie.');
-    const key = deriveTransferKey(passphrase, salt, envelope.crypto.kdfParams);
+    const key = await deriveTransferKey(passphrase, salt, envelope.crypto.kdfParams);
     try {
       const aad = buildAadV2(envelope);
       const encrypted = Buffer.from(envelope.payload, 'base64');
@@ -252,7 +252,7 @@ export function decryptCaseHandoverEnvelope(envelope: CaseHandoverEnvelope, pass
 
   const salt = Buffer.from(envelope.salt, 'base64');
   const iv = Buffer.from(envelope.iv, 'base64');
-  const key = deriveTransferKey(passphrase, salt, LEGACY_TRANSFER_SCRYPT_PARAMS);
+  const key = await deriveTransferKey(passphrase, salt, LEGACY_TRANSFER_SCRYPT_PARAMS);
   try {
     const aad = buildAadV1(envelope);
     if (sha256(aad) !== envelope.aadHash) throw new Error('Fallübergabepaket wurde manipuliert oder ist beschädigt.');
@@ -290,7 +290,7 @@ export type AuthenticatedTransferEnvelopeV2 = {
  * same scrypt/AES-GCM implementation as case handover instead of introducing a
  * second cryptographic construction.
  */
-export function encryptAuthenticatedTransferPayload(args: {
+export async function encryptAuthenticatedTransferPayload(args: {
   format: string;
   version: number;
   packageId: string;
@@ -299,7 +299,7 @@ export function encryptAuthenticatedTransferPayload(args: {
   passphrase: string;
   recipient?: TransferRecipientIdentity;
   protectionMode?: TransferProtectionMode;
-}): AuthenticatedTransferEnvelopeV2 {
+}): Promise<AuthenticatedTransferEnvelopeV2> {
   if (!args.format.trim() || !Number.isInteger(args.version) || args.version < 1 || !args.packageId.trim() || !args.createdAt.trim()) {
     throw new Error('Übergabe-Envelope enthält ungültige technische Metadaten.');
   }
@@ -317,7 +317,7 @@ export function encryptAuthenticatedTransferPayload(args: {
   }
   const salt = randomBytes(16);
   const iv = randomBytes(12);
-  const key = deriveTransferKey(args.passphrase, salt, CURRENT_TRANSFER_SCRYPT_PARAMS);
+  const key = await deriveTransferKey(args.passphrase, salt, CURRENT_TRANSFER_SCRYPT_PARAMS);
   try {
     const header = {
       format: args.format,
@@ -355,24 +355,24 @@ export function encryptAuthenticatedTransferPayload(args: {
   }
 }
 
-export function decryptAuthenticatedTransferPayload(
+export async function decryptAuthenticatedTransferPayload(
   envelope: AuthenticatedTransferEnvelopeV2,
   passphrase: string,
   expected: { format: string; version: number },
   localIdentity?: TransferInstancePrivateIdentity,
-): string {
+): Promise<string> {
   if (envelope.format !== expected.format || envelope.version !== expected.version) throw new Error('Nicht unterstütztes Übergabeformat.');
   if (envelope.crypto.algorithm !== 'aes-256-gcm') throw new Error('Nicht unterstützte Übergabekryptografie.');
   if (envelope.recipientBinding) {
     if (!localIdentity) throw new Error('Dieses Übergabepaket ist zielgebunden. Die lokale Transfer-Identität konnte nicht geprüft werden.');
-    return decryptTargetBoundTransferPayload(envelope as TargetBoundTransferEnvelope, passphrase, localIdentity, expected).payloadText;
+    return (await decryptTargetBoundTransferPayload(envelope as TargetBoundTransferEnvelope, passphrase, localIdentity, expected)).payloadText;
   }
   if (envelope.crypto.kdf !== 'scrypt') throw new Error('Nicht unterstützte Übergabekryptografie.');
   const params = assertKdfParams(envelope.crypto.kdfParams);
   const salt = Buffer.from(assertBase64(envelope.crypto.salt, 'salt'), 'base64');
   const iv = Buffer.from(assertBase64(envelope.crypto.iv, 'iv'), 'base64');
   const encrypted = Buffer.from(assertBase64(envelope.payload, 'payload'), 'base64');
-  const key = deriveTransferKey(passphrase, salt, params);
+  const key = await deriveTransferKey(passphrase, salt, params);
   try {
     const aad = buildAadV2(envelope);
     if (sha256(aad) !== envelope.integrity.aadSha256 || sha256(encrypted) !== envelope.integrity.ciphertextSha256) {

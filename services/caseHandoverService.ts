@@ -46,7 +46,7 @@ export class CaseHandoverService {
   private rows(db: DatabaseAdapter, sql: string, ...params: unknown[]): Row[] { try { return db.prepare<Row>(sql).all(...params); } catch { return []; } }
   private row(db: DatabaseAdapter, sql: string, ...params: unknown[]): Row | undefined { try { return db.prepare<Row>(sql).get(...params); } catch { return undefined; } }
 
-  private encryptPayload(payload: PackagePayload, input: CaseHandoverExportInput): CaseHandoverEnvelope {
+  private encryptPayload(payload: PackagePayload, input: CaseHandoverExportInput): Promise<CaseHandoverEnvelope> {
     const recipient = parseTransferRecipientToken(input.targetRecipientToken);
     return encryptCaseHandoverPayloadForRecipient({
       payloadText: JSON.stringify(payload),
@@ -60,8 +60,8 @@ export class CaseHandoverService {
     });
   }
 
-  private decryptEnvelope(envelope: CaseHandoverEnvelope, passphrase: string): DecryptedPackage {
-    const decrypted = decryptCaseHandoverEnvelope(envelope, passphrase, this.localIdentityFor(envelope));
+  private async decryptEnvelope(envelope: CaseHandoverEnvelope, passphrase: string): Promise<DecryptedPackage> {
+    const decrypted = await decryptCaseHandoverEnvelope(envelope, passphrase, this.localIdentityFor(envelope));
     const parsed = JSON.parse(decrypted.payloadText) as unknown;
     const payload = assertCaseHandoverPayload(parsed, decrypted.formatVersion);
     if (payload.packageId !== envelope.packageId || payload.expiresAt !== envelope.expiresAt) throw new Error('Fallübergabepaket enthält widersprüchliche Metadaten.');
@@ -164,7 +164,7 @@ export class CaseHandoverService {
     assertVerifiedRecipientCanReadFormat(db, input, formatVersion);
     const payload = collectCaseHandoverPayload(db, { ...input, formatVersion }, this.dataDirProvider);
     new CaseHandoverChecklistService(db).assertConfirmed({ payload, checklist: input.checklist });
-    const envelope = this.encryptPayload(payload, input);
+    const envelope = await this.encryptPayload(payload, input);
     assertVerifiedRecipientCanReadFormat(db, input, formatVersion);
     await writeCaseHandoverFile(targetPath, JSON.stringify(envelope, null, 2));
     const targetInstanceId = 'crypto' in envelope ? envelope.recipientBinding?.targetInstanceId : undefined;
@@ -189,10 +189,10 @@ export class CaseHandoverService {
     });
   }
 
-  inspect(filePath: string, passphrase: string): CaseHandoverInspectResult {
+  async inspect(filePath: string, passphrase: string): Promise<CaseHandoverInspectResult> {
     const db = this.db();
     let envelope: CaseHandoverEnvelope | undefined;
-    try { const file = inspectCaseHandoverFilePath(filePath); envelope = this.readEnvelope(file.filePath); const decrypted = this.decryptEnvelope(envelope, passphrase); const payload = decrypted.payload; const { matches, expired, importPlan } = this.buildImportPlanning(db, payload);
+    try { const file = inspectCaseHandoverFilePath(filePath); envelope = this.readEnvelope(file.filePath); const decrypted = await this.decryptEnvelope(envelope, passphrase); const payload = decrypted.payload; const { matches, expired, importPlan } = this.buildImportPlanning(db, payload);
       if (expired) {
         this.audit(db, auditCaseHandoverImportInspected({ packageId: payload.packageId, caseCount: payload.cases.length, measureCount: payload.measures.length, documentCount: payload.documents.length, deadlineCount: payload.deadlines.length, validUntilPresent: Boolean(payload.expiresAt), result: 'failed', reasonCode: 'expired_transfer_package' }));
       }
@@ -231,7 +231,7 @@ export class CaseHandoverService {
     const db = this.db();
     const file = inspectCaseHandoverFilePath(input.filePath);
     const envelope = this.readEnvelope(file.filePath);
-    const decrypted = this.decryptEnvelope(envelope, input.passphrase);
+    const decrypted = await this.decryptEnvelope(envelope, input.passphrase);
     const payload = decrypted.payload;
     if (decrypted.transfer.legacyFormat && !input.allowLegacyPackage) {
       throw new Error('Dieses Übergabepaket nutzt ein Altformat. Bitte den geprüften Altformat-Import ausdrücklich bestätigen.');

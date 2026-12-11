@@ -55,7 +55,7 @@ describe('Format-5-Rückgabedatei', () => {
         expiresAt: '2099-11-30T00:00:00.000Z', passphrase: 'lange Transport-Passphrase',
         capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter).importFromFile(handoverPath, 'lange Transport-Passphrase');
+      await new VacationV5FileService(deputy.adapter).importFromFile(handoverPath, 'lange Transport-Passphrase');
       const updatedCapabilities = { ...capabilities, revision: 2, issuedAt: '2026-11-12T10:00:00.000Z' };
       deputy.raw.prepare("UPDATE sbv_meetings SET title = 'Vertretung hat geändert' WHERE title = 'Sitzung'").run();
       const deputyMeeting = deputy.raw.prepare("SELECT id FROM sbv_meetings WHERE title = 'Vertretung hat geändert'").get() as { id: string };
@@ -93,14 +93,14 @@ describe('Format-5-Rückgabedatei', () => {
       expect(returned.changeCount).toBe(3);
       expect(deputy.raw.prepare('SELECT status FROM case_handover_imports WHERE package_id = ?').get(handover.packageId))
         .toEqual({ status: 'returned' });
-      expect(new VacationV5ReturnFileService(origin.adapter).previewFromFile(returnPath, 'lange Transport-Passphrase').items)
+      expect((await new VacationV5ReturnFileService(origin.adapter).previewFromFile(returnPath, 'lange Transport-Passphrase')).items)
         .toEqual([{ ref: 'meeting_1', kind: 'meeting', decision: 'propose_update' },
           { ref: 'meeting_2', kind: 'meeting', decision: 'review_removal' },
           { ref: 'return_meeting_agenda_1', kind: 'meeting_agenda', decision: 'review_addition' }]);
       const originHash = listVacationV5OriginItemChanges(origin.adapter, handover.packageId, '').items
         .find((item) => item.ref === 'meeting_1')?.currentSha256 ?? null;
-      expect(new VacationV5ReturnFileService(origin.adapter).reviewFromFile(returnPath,
-        'lange Transport-Passphrase').items).toEqual(expect.arrayContaining([
+      expect((await new VacationV5ReturnFileService(origin.adapter).reviewFromFile(returnPath,
+        'lange Transport-Passphrase')).items).toEqual(expect.arrayContaining([
           expect.objectContaining({ ref: 'meeting_1', expectedOriginSha256: originHash,
             originData: expect.objectContaining({ title: 'Sitzung' }),
             deputyData: expect.objectContaining({ title: 'Vertretung hat geändert' }) }),
@@ -113,23 +113,23 @@ describe('Format-5-Rückgabedatei', () => {
             .find((item) => item.ref === 'meeting_2')?.currentSha256 ?? null },
         { ref: 'return_meeting_agenda_1', action: 'accept_addition' as const, expectedOriginSha256: null }];
       origin.raw.prepare("UPDATE sbv_meetings SET title = 'Lokal überarbeitet' WHERE id = ?").run('meeting-source');
-      expect(new VacationV5ReturnFileService(origin.adapter).previewFromFile(returnPath,
-        'lange Transport-Passphrase').items[0].decision).toBe('review_conflict');
-      expect(() => new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
-        'lange Transport-Passphrase', choice)).toThrow(/Rückgabebasis/);
+      expect((await new VacationV5ReturnFileService(origin.adapter).previewFromFile(returnPath,
+        'lange Transport-Passphrase')).items[0].decision).toBe('review_conflict');
+      await expect(new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
+        'lange Transport-Passphrase', choice)).rejects.toThrow(/Rückgabebasis/);
       expect(origin.raw.prepare('SELECT title FROM sbv_meetings WHERE id = ?').get('meeting-source'))
         .toEqual({ title: 'Lokal überarbeitet' });
       const conflictHash = listVacationV5OriginItemChanges(origin.adapter, handover.packageId, '').items
         .find((item) => item.ref === 'meeting_1')?.currentSha256 ?? null;
       const conflictChoice = [{ ref: 'meeting_1', action: 'accept_conflict_update' as const,
         expectedOriginSha256: conflictHash }, choice[1], choice[2]];
-      expect(() => new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
+      await expect(new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
         'lange Transport-Passphrase', [{ ...choice[0], expectedOriginSha256: conflictHash }, choice[1], choice[2]]))
-        .toThrow(/gesonderter fachlicher Prüfung/);
+        .rejects.toThrow(/gesonderter fachlicher Prüfung/);
       origin.raw.exec(`CREATE TRIGGER reject_return_update BEFORE UPDATE ON sbv_meetings
         BEGIN SELECT RAISE(ABORT, 'return update failed'); END`);
-      expect(() => new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
-        'lange Transport-Passphrase', conflictChoice)).toThrow(/return update failed/);
+      await expect(new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
+        'lange Transport-Passphrase', conflictChoice)).rejects.toThrow(/return update failed/);
       expect(origin.raw.prepare('SELECT title FROM sbv_meetings WHERE id = ?').get('meeting-source'))
         .toEqual({ title: 'Lokal überarbeitet' });
       expect(origin.raw.prepare('SELECT status FROM case_handover_exports WHERE package_id = ?').get(handover.packageId))
@@ -137,14 +137,14 @@ describe('Format-5-Rückgabedatei', () => {
       origin.raw.exec('DROP TRIGGER reject_return_update');
       origin.raw.exec(`CREATE TRIGGER reject_return_addition BEFORE INSERT ON sbv_meeting_agenda_items
         BEGIN SELECT RAISE(ABORT, 'return addition failed'); END`);
-      expect(() => new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
-        'lange Transport-Passphrase', conflictChoice)).toThrow(/return addition failed/);
+      await expect(new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
+        'lange Transport-Passphrase', conflictChoice)).rejects.toThrow(/return addition failed/);
       expect(origin.raw.prepare('SELECT title FROM sbv_meetings WHERE id = ?').get('meeting-source'))
         .toEqual({ title: 'Lokal überarbeitet' });
       expect(origin.raw.prepare('SELECT count(*) AS count FROM sbv_meeting_agenda_items').get())
         .toEqual({ count: 0 });
       origin.raw.exec('DROP TRIGGER reject_return_addition');
-      expect(new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
+      expect(await new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
         'lange Transport-Passphrase', conflictChoice)).toMatchObject({ acceptedCount: 2, reviewedCount: 1 });
       expect(origin.raw.prepare('SELECT title FROM sbv_meetings WHERE id = ?').get('meeting-source'))
         .toEqual({ title: 'Vertretung hat geändert' });
@@ -156,8 +156,8 @@ describe('Format-5-Rückgabedatei', () => {
         .toEqual({ status: 'taken_over' });
       expect(new TransferRecipientProfileService(origin.adapter).list().find((item) =>
         item.keyFingerprint === deputy.identity.keyFingerprint)?.capabilities?.revision).toBe(2);
-      expect(() => new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
-        'lange Transport-Passphrase', conflictChoice)).toThrow();
+      await expect(new VacationV5ReturnFileService(origin.adapter).importConfirmedFromFile(returnPath,
+        'lange Transport-Passphrase', conflictChoice)).rejects.toThrow();
       await expect(service.exportToFile({ sourcePackageId: handover.packageId, profileId: originProfile.id,
         expiresAt: '2099-12-01T00:00:00.000Z', passphrase: 'lange Transport-Passphrase', capabilities,
         targetPath: path.join(directory, 'second.gsbvtransfer') })).rejects.toThrow();
@@ -187,7 +187,7 @@ describe('Format-5-Rückgabedatei', () => {
         expiresAt: '2099-11-30T00:00:00.000Z', passphrase: 'lange Transport-Passphrase',
         capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter).importFromFile(handoverPath, 'lange Transport-Passphrase');
+      await new VacationV5FileService(deputy.adapter).importFromFile(handoverPath, 'lange Transport-Passphrase');
       const deputyCase = deputy.raw.prepare('SELECT id FROM cases').get() as { id: string };
       deputy.raw.prepare("UPDATE case_notes SET content = 'Geändert' WHERE title = 'Gespräch'").run();
       deputy.raw.prepare(`INSERT INTO case_notes (id, case_id, title, note_date, note_type, content, created_at, updated_at)
@@ -200,7 +200,7 @@ describe('Format-5-Rückgabedatei', () => {
         additionalItems: [{ kind: 'case_note', localId: 'new-note' }],
       });
       const service = new VacationV5ReturnFileService(origin.adapter);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items).toEqual([
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items).toEqual([
         { ref: 'note_1', kind: 'case_note', decision: 'propose_update' },
         { ref: 'return_case_note_1', kind: 'case_note', decision: 'review_addition' },
       ]);
@@ -212,14 +212,14 @@ describe('Format-5-Rückgabedatei', () => {
       ] as const;
       origin.raw.exec(`CREATE TRIGGER reject_return_note BEFORE INSERT ON case_notes
         BEGIN SELECT RAISE(ABORT, 'note insert failed'); END`);
-      expect(() => service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
-        .toThrow(/note insert failed/);
+      await expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
+        .rejects.toThrow(/note insert failed/);
       expect(origin.raw.prepare('SELECT content FROM case_notes WHERE id = ?').get('source-note'))
         .toEqual({ content: 'Ursprung' });
       expect(origin.raw.prepare('SELECT privacy_review_required FROM cases WHERE id = ?').get('source-case'))
         .toEqual({ privacy_review_required: 0 });
       origin.raw.exec('DROP TRIGGER reject_return_note');
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
         .toMatchObject({ acceptedCount: 2 });
       expect(origin.raw.prepare('SELECT privacy_review_required, privacy_review_priority FROM cases WHERE id = ?')
         .get('source-case')).toEqual({ privacy_review_required: 1, privacy_review_priority: 'high' });
@@ -256,7 +256,7 @@ describe('Format-5-Rückgabedatei', () => {
         expiresAt: '2099-11-30T00:00:00.000Z', passphrase: 'lange Transport-Passphrase',
         capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter).importFromFile(handoverPath, 'lange Transport-Passphrase');
+      await new VacationV5FileService(deputy.adapter).importFromFile(handoverPath, 'lange Transport-Passphrase');
       const deputyMeasure = deputy.raw.prepare('SELECT id, case_id FROM case_measures').get() as { id: string; case_id: string };
       deputy.raw.prepare("UPDATE case_measures SET title = 'BEM fortgeführt' WHERE id = ?").run(deputyMeasure.id);
       deputy.raw.prepare("UPDATE case_measure_notes SET content = 'Geändert' WHERE title = 'Gespräch'").run();
@@ -280,7 +280,7 @@ describe('Format-5-Rückgabedatei', () => {
           { kind: 'case_deadline', localId: 'new-case-deadline' }],
       });
       const service = new VacationV5ReturnFileService(origin.adapter);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items).toEqual([
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items).toEqual([
         { ref: 'case_deadline_1', kind: 'case_deadline', decision: 'propose_update' },
         { ref: 'measure_1', kind: 'case_measure', decision: 'propose_update' },
         { ref: 'measure_note_1', kind: 'case_measure_note', decision: 'propose_update' },
@@ -290,11 +290,11 @@ describe('Format-5-Rückgabedatei', () => {
       ]);
       const originals = new Map(listVacationV5OriginItemChanges(origin.adapter, handover.packageId, '').items
         .map((item) => [item.ref, item.currentSha256]));
-      const choices = service.previewFromFile(returnPath, 'lange Transport-Passphrase').items.map((item) => ({
+      const choices = (await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items.map((item) => ({
         ref: item.ref, action: item.decision === 'review_addition' ? 'accept_addition' : 'accept_update',
         expectedOriginSha256: originals.get(item.ref) ?? null,
       })) as Array<{ ref: string; action: 'accept_addition' | 'accept_update'; expectedOriginSha256: string | null }>;
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
         .toMatchObject({ acceptedCount: 6 });
       expect(origin.raw.prepare('SELECT title, created_from FROM case_measures ORDER BY title').all())
         .toEqual([{ title: 'BEM fortgeführt', created_from: 'manual' },
@@ -332,7 +332,7 @@ describe('Format-5-Rückgabedatei', () => {
         expiresAt: '2099-11-30T00:00:00.000Z', passphrase: 'lange Transport-Passphrase',
         capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter, () => deputyDirectory)
+      await new VacationV5FileService(deputy.adapter, () => deputyDirectory)
         .importFromFile(handoverPath, 'lange Transport-Passphrase');
       const deputyCase = deputy.raw.prepare('SELECT id FROM cases').get() as { id: string };
       const plain = Buffer.from('Vertrauliches Rückgabedokument – Grüße', 'utf8');
@@ -350,20 +350,20 @@ describe('Format-5-Rückgabedatei', () => {
         additionalItems: [{ kind: 'case_document', localId: 'new-document' }],
       });
       const service = new VacationV5ReturnFileService(origin.adapter, () => originDirectory);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items).toEqual([
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items).toEqual([
         { ref: 'return_case_document_1', kind: 'case_document', decision: 'review_addition' },
       ]);
       const choice = [{ ref: 'return_case_document_1', action: 'accept_addition' as const,
         expectedOriginSha256: null }];
       origin.raw.exec(`CREATE TRIGGER reject_return_document_ledger BEFORE INSERT ON case_handover_import_items
         WHEN NEW.local_entity_type = 'case_document' BEGIN SELECT RAISE(ABORT, 'document ledger failed'); END`);
-      expect(() => service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
-        .toThrow(/document ledger failed/);
+      await expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
+        .rejects.toThrow(/document ledger failed/);
       expect(origin.raw.prepare('SELECT COUNT(*) AS count FROM case_documents').get()).toEqual({ count: 0 });
       expect(fs.readdirSync(originDirectory, { recursive: true }).filter((item) => String(item).endsWith('.gsbvdoc')))
         .toEqual([]);
       origin.raw.exec('DROP TRIGGER reject_return_document_ledger');
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choice))
         .toMatchObject({ acceptedCount: 1 });
       const document = origin.raw.prepare('SELECT * FROM case_documents').get() as Record<string, string>;
       expect(document.case_id).toBe('source-case');
@@ -398,7 +398,7 @@ describe('Format-5-Rückgabedatei', () => {
         expiresAt: '2099-11-30T00:00:00.000Z', passphrase: 'lange Transport-Passphrase',
         capabilities, targetPath: handoverPath,
       });
-      new VacationV5FileService(deputy.adapter, () => deputyDirectory)
+      await new VacationV5FileService(deputy.adapter, () => deputyDirectory)
         .importFromFile(handoverPath, 'lange Transport-Passphrase');
       const deputyMeeting = deputy.raw.prepare('SELECT id FROM sbv_meetings').get() as { id: string };
       const plain = Buffer.from('Sitzungsprotokoll – äöü', 'utf8');
@@ -422,7 +422,7 @@ describe('Format-5-Rückgabedatei', () => {
           { kind: 'generated_document', localId: 'new-office-document' }],
       });
       const service = new VacationV5ReturnFileService(origin.adapter, () => originDirectory);
-      expect(service.previewFromFile(returnPath, 'lange Transport-Passphrase').items).toEqual([
+      expect((await service.previewFromFile(returnPath, 'lange Transport-Passphrase')).items).toEqual([
         { ref: 'return_generated_document_1', kind: 'generated_document', decision: 'review_addition' },
         { ref: 'return_workflow_document_link_1', kind: 'workflow_document_link', decision: 'review_addition' },
       ]);
@@ -432,13 +432,13 @@ describe('Format-5-Rückgabedatei', () => {
       ];
       origin.raw.exec(`CREATE TRIGGER reject_return_office_link BEFORE INSERT ON sbv_workflow_document_links
         BEGIN SELECT RAISE(ABORT, 'office link failed'); END`);
-      expect(() => service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
-        .toThrow(/office link failed/);
+      await expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
+        .rejects.toThrow(/office link failed/);
       expect(origin.raw.prepare('SELECT COUNT(*) AS count FROM generated_documents').get()).toEqual({ count: 0 });
       expect(fs.readdirSync(originDirectory, { recursive: true }).filter((item) => String(item).endsWith('.gsbvdoc')))
         .toEqual([]);
       origin.raw.exec('DROP TRIGGER reject_return_office_link');
-      expect(service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
+      expect(await service.importConfirmedFromFile(returnPath, 'lange Transport-Passphrase', choices))
         .toMatchObject({ acceptedCount: 2 });
       const linked = origin.raw.prepare(`SELECT d.*, l.owner_id FROM generated_documents d
         JOIN sbv_workflow_document_links l ON l.document_id = d.id`).get() as Record<string, string>;
