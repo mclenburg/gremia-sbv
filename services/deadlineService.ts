@@ -265,6 +265,8 @@ export class DeadlineService {
         calculationMode: 'workflow',
         isLegalDeadline: spec.isLegalDeadline,
         isUserEditable: false,
+        warningThresholdHours: spec.warningThresholdHours,
+        criticalThresholdHours: spec.criticalThresholdHours,
       });
       return;
     }

@@ -4,7 +4,7 @@ import { DatabaseUnitOfWork } from './databaseUnitOfWork.js';
 import { PersonalDataAuditLogService } from './auditLogService.js';
 import { MeasureLifecycleAuditService } from './measureLifecycleAuditService.js';
 import { DeadlineService } from './deadlineService.js';
-import { defaultBemResponseDueAt } from './bemWorkflowPolicy.js';
+import { bemProcessDeadlines, defaultBemResponseDueAt } from './bemWorkflowPolicy.js';
 import type {
   BemDashboardSummary,
   BemProcessRecord,
@@ -111,7 +111,6 @@ export class BemService {
       title: 'BEM-Verfahren',
       triggerType: 'sechs_wochen_au',
       triggerDescription: triggerDate ? `BEM-Auslöser dokumentiert am ${triggerDate}` : 'BEM-Auslöser dokumentiert.',
-      createDefaultDeadlines: true
     });
   }
 
@@ -167,28 +166,9 @@ export class BemService {
     this.replaceContacts(id, input.contactIds ?? []);
     this.event(id, 'created', 'BEM-Verfahren angelegt', input.triggerDescription);
 
-    if (input.createDefaultDeadlines !== false && responseDueAt) {
-      this.deadlines.create({
-        caseId: input.caseId,
-        processId: id,
-        processType: 'bem',
-        deadlineType: 'follow_up',
-        title: 'BEM-Reaktion nachhalten',
-        confidentialTitle: 'BEM: Reaktion nachhalten',
-        description: 'Automatische Wiedervorlage aus dem BEM-Verfahren.',
-        dueAt: responseDueAt,
-        legalBasis: '§ 167 Abs. 2 SGB IX',
-        sourceEvent: 'bem_process_created',
-        severity: 'important',
-        calculationMode: 'workflow',
-        isLegalDeadline: false,
-        warningThresholdHours: 48,
-        criticalThresholdHours: 24
-      });
-    }
-
       this.lifecycleAudit.created('bem', id, input.caseId, status, 'manual');
       this.auditLog.append({ action: 'create', subjectType: 'bem_process', subjectId: id, caseId: input.caseId, purpose: 'bem_process angelegt' });
+      this.syncDeadlines(this.load(id));
     });
     return this.getById(id)!;
   }
@@ -220,6 +200,10 @@ export class BemService {
       completionReason: input.completionReason !== undefined ? input.completionReason : existing.completionReason,
       confidentialNotes: input.confidentialNotes !== undefined ? input.confidentialNotes : existing.confidentialNotes
     };
+    // Wird das BEM-Angebot erst nachträglich versendet, erhält es dieselbe Rückmeldefrist wie beim Anlegen.
+    if (!next.responseDueAt && next.bemOfferedAt && !Number.isNaN(new Date(next.bemOfferedAt).getTime())) {
+      next.responseDueAt = defaultBemResponseDueAt(next.bemOfferedAt);
+    }
 
     new DatabaseUnitOfWork(this.database).run(() => {
       this.database.prepare(`
@@ -259,12 +243,29 @@ export class BemService {
     this.event(id, 'updated', 'BEM-Verfahren aktualisiert', JSON.stringify(input));
       this.lifecycleAudit.statusChanged('bem', id, existing.caseId, existing.status, next.status);
       this.auditLog.append({ action: 'update', subjectType: 'bem_process', subjectId: id, caseId: existing.caseId, purpose: 'bem_process geändert' });
+      this.syncDeadlines(this.load(id));
     });
     return this.getById(id)!;
   }
 
   setStatus(id: string, status: BemStatus): BemProcessRecord {
     return this.update(id, { status });
+  }
+
+  private load(id: string): BemProcessRecord {
+    const row = this.database.prepare<DatabaseRow>('SELECT * FROM bem_processes WHERE id = ?').get(id);
+    if (!row) throw new Error(`BEM-Verfahren nicht gefunden: ${id}`);
+    return mapProcess(row, this.contactIdsForProcess(id));
+  }
+
+  private syncDeadlines(record: BemProcessRecord): void {
+    this.deadlines.syncProcessDeadlines({ processType: 'bem', processId: record.id, caseId: record.caseId }, bemProcessDeadlines(record));
+  }
+
+  /** Legt für offene Vorgänge aus dem Bestand die vorgangsgeführten Fristen an bzw. gleicht sie ab. */
+  reconcileDeadlines(): void {
+    const ids = this.database.prepare<{ id: string }>("SELECT id FROM bem_processes WHERE status NOT IN ('abgeschlossen', 'abgelehnt', 'abgebrochen')").all().map((row) => row.id);
+    for (const id of ids) this.syncDeadlines(this.load(id));
   }
 
   getById(id: string): BemProcessRecord | undefined {

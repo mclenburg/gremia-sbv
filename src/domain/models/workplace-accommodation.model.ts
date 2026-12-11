@@ -109,7 +109,6 @@ export interface CreateWorkplaceAccommodationInput {
   effectivenessReviewAt?: string;
   nextStep?: string;
   outcome?: string;
-  createDefaultDeadlines?: boolean;
   createdFrom?: "manual" | "inline_command";
   requiresFollowUp?: boolean;
 }

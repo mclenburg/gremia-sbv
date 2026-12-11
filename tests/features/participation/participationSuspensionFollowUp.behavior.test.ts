@@ -17,16 +17,16 @@ describe('SBV-Beteiligung nach Aussetzungsverlangen', () => {
         .run('case-suspension', 'SBV-SUSP-001', 'Beteiligungstest', 'sonstiges', 'offen', 'normal', now, 1, 0, now, now);
 
       const service = new ParticipationService(db);
-      const created = service.create({ caseId: 'case-suspension', title: 'Arbeitsplatzwechsel', createDefaultDeadlines: false });
+      const created = service.create({ caseId: 'case-suspension', title: 'Arbeitsplatzwechsel' });
       const updated = service.update(created.id, { suspensionRequestedAt: now });
 
       expect(updated.status).toBe('aussetzung_verlangt');
-      expect(updated.suspensionDueAt).toBe('2026-10-11T09:00:00.000Z');
+      expect(updated.suspensionDueAt).toBe('2026-10-11T21:59:59.999Z');
       expect(db.prepare<{ case_id: string; due_at: string; source_event: string }>(
         'SELECT case_id, due_at, source_event FROM deadlines WHERE process_id = ?',
       ).get(created.id)).toEqual({
         case_id: 'case-suspension',
-        due_at: '2026-10-11T09:00:00.000Z',
+        due_at: '2026-10-11T21:59:59.999Z',
         source_event: 'case_measure_participation_suspension_requested',
       });
     } finally {

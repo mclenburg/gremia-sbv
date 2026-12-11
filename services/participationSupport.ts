@@ -1,4 +1,6 @@
+import type { ProcessDeadlineSpec } from "../src/domain/models/deadline.model.js";
 import type { ParticipationRecord, ParticipationStatus, ParticipationWarning } from "../src/domain/models/participation.model.js";
+import { calculateLegalDeadline } from "../src/domain/time/legalDeadlineCalculator.js";
 export interface ParticipationRow {
   id: string; case_id: string; title: string; measure_status?: string | null; risk_level: ParticipationRecord['riskLevel'] | null;
   summary?: string | null; next_step: string | null; due_at?: string | null; employer_measure_type?: ParticipationRecord['measureType'] | null;
@@ -26,12 +28,6 @@ export function toIso(value: string | undefined): string | null {
 
 export function toBool(value: unknown): boolean {
   return Boolean(value);
-}
-
-export function addDaysIso(baseIso: string, days: number): string {
-  const date = new Date(baseIso);
-  date.setDate(date.getDate() + days);
-  return date.toISOString();
 }
 
 export function participationStatusToMeasureStatus(
@@ -154,4 +150,47 @@ export function evaluateParticipationWarnings(
   }
 
   return warnings;
+}
+
+const PARTICIPATION_CLOSED_STATUSES: ParticipationStatus[] = ["abgeschlossen", "pflichtverstoss_dokumentiert"];
+
+export function isClosedParticipationStatus(status: ParticipationStatus): boolean {
+  return PARTICIPATION_CLOSED_STATUSES.includes(status);
+}
+
+/** § 178 Abs. 2 Satz 2 SGB IX: Nachholung der Beteiligung binnen sieben Tagen nach dem Aussetzungsverlangen. */
+export function participationSuspensionDueAt(suspensionRequestedAt: string): string {
+  return calculateLegalDeadline({ event: suspensionRequestedAt, period: { amount: 7, unit: "days" }, shiftToNextWorkingDay: false }).dueAt;
+}
+
+/** Fristen, die eine SBV-Beteiligungsmaßnahme im Fristencenter führt. */
+export function participationProcessDeadlines(record: ParticipationRecord): ProcessDeadlineSpec[] {
+  const closed = isClosedParticipationStatus(record.status);
+  return [
+    {
+      // Schlüssel aus dem bisherigen Anlagepfad; bestehende Fristen werden dadurch weitergeführt.
+      sourceEvent: "case_measure_participation_created",
+      dueAt: record.statementDueAt,
+      completed: closed || Boolean(record.statementSubmittedAt) || record.status === "stellungnahme_abgegeben",
+      title: "SBV-Stellungnahmefrist prüfen",
+      confidentialTitle: `SBV-Beteiligung: ${record.title}`,
+      description: "Wiedervorlage aus der fallaktenbezogenen SBV-Beteiligungsmaßnahme.",
+      legalBasis: "§ 178 Abs. 2 Satz 1 SGB IX",
+      severity: record.riskLevel === "kritisch" ? "critical" : "important",
+      deadlineType: "workflow_step",
+      isLegalDeadline: false,
+    },
+    {
+      sourceEvent: "case_measure_participation_suspension_requested",
+      dueAt: record.suspensionRequestedAt ? record.suspensionDueAt : undefined,
+      completed: closed,
+      title: "Nachholung SBV-Beteiligung nachhalten",
+      confidentialTitle: `Aussetzungsverlangen: ${record.title}`,
+      description: "Wiedervorlage nach Aussetzungsverlangen: Die Beteiligung ist binnen sieben Tagen nachzuholen.",
+      legalBasis: "§ 178 Abs. 2 Satz 2 SGB IX",
+      severity: "critical",
+      deadlineType: "workflow_step",
+      isLegalDeadline: true,
+    },
+  ];
 }

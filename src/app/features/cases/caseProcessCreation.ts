@@ -34,7 +34,6 @@ const creators: Record<CaseProcessType, ProcessCreator> = {
       triggerType: 'sbv_anregung',
       responseDueAt: draftDueAt(draft),
       contactIds: [],
-      createDefaultDeadlines: true,
     });
   },
   participation: async (bridge, record, draft) => {
@@ -50,7 +49,6 @@ const creators: Record<CaseProcessType, ProcessCreator> = {
       statementDueAt: draftDueAt(draft),
       violationSummary: draft.description.trim() || undefined,
       nextStep: 'Beteiligung nach § 178 Abs. 2 SGB IX in der Fallakte weiter prüfen.',
-      createDefaultDeadlines: true,
     });
   },
   workplace_accommodation: async (bridge, record, draft) => {
@@ -65,7 +63,6 @@ const creators: Record<CaseProcessType, ProcessCreator> = {
       riskLevel: 'erhoeht',
       implementationDueAt: draftDueAt(draft),
       nextStep: 'Arbeitsplatzgestaltung nach § 164 Abs. 4 SGB IX in der Fallakte weiter prüfen.',
-      createDefaultDeadlines: true,
     });
   },
   termination_hearing: async (bridge, record, draft) => {

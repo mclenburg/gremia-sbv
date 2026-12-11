@@ -5,7 +5,7 @@ import { CaseMeasureService } from "./caseMeasureService.js";
 import { DeadlineService } from "./deadlineService.js";
 import { PersonalDataAuditLogService } from "./auditLogService.js";
 import type { CreateWorkplaceAccommodationInput, UpdateWorkplaceAccommodationInput, WorkplaceAccommodationDashboardSummary, WorkplaceAccommodationRecord, WorkplaceAccommodationWarning } from "../src/domain/models/workplace-accommodation.model.js";
-import { WorkplaceAccommodationRow, nowIso, toIso, boolToInt, accommodationStatusToMeasureStatus, mapRecord, evaluateWorkplaceAccommodationWarnings, workplaceFundingCreateValues, workplaceFundingUpdateValues } from './workplaceAccommodationSupport.js';
+import { WorkplaceAccommodationRow, nowIso, toIso, boolToInt, accommodationStatusToMeasureStatus, mapRecord, evaluateWorkplaceAccommodationWarnings, workplaceFundingCreateValues, workplaceFundingUpdateValues, workplaceAccommodationProcessDeadlines } from './workplaceAccommodationSupport.js';
 export { evaluateWorkplaceAccommodationWarnings } from './workplaceAccommodationSupport.js';
 import { ensureWorkplaceAccommodationSchema } from './workplaceAccommodationSchema.js';
 export class WorkplaceAccommodationService {
@@ -112,6 +112,28 @@ export class WorkplaceAccommodationService {
     };
   }
 
+  private load(id: string): WorkplaceAccommodationRecord {
+    const record = this.getById(id);
+    if (!record) throw new Error(`Arbeitsplatzgestaltung nicht gefunden: ${id}`);
+    return record;
+  }
+
+  private syncDeadlines(record: WorkplaceAccommodationRecord): void {
+    this.deadlines.syncProcessDeadlines(
+      { processType: "custom", processId: record.id, caseId: record.caseId },
+      workplaceAccommodationProcessDeadlines(record),
+    );
+  }
+
+  /** Legt für offene Arbeitsplatzgestaltungen aus dem Bestand die vorgangsgeführten Fristen an bzw. gleicht sie ab. */
+  reconcileDeadlines(): void {
+    const ids = this.database
+      .prepare<{ measure_id: string }>("SELECT measure_id FROM case_measure_workplace_accommodation WHERE accommodation_status != 'abgeschlossen'")
+      .all()
+      .map((row) => row.measure_id);
+    for (const id of ids) this.syncDeadlines(this.load(id));
+  }
+
   getById(id: string): WorkplaceAccommodationRecord | undefined {
     const row = this.database
       .prepare<WorkplaceAccommodationRow>(
@@ -208,7 +230,7 @@ export class WorkplaceAccommodationService {
       input.title,
     );
 
-    this.createDefaultDeadlines(input, measure.id, implementationDueAt, effectivenessReviewAt);
+    this.syncDeadlines(this.load(measure.id));
 
     this.audit(
       "create",
@@ -219,56 +241,6 @@ export class WorkplaceAccommodationService {
     return this.getById(measure.id)!;
 
     });
-  }
-
-  private createDefaultDeadlines(
-    input: CreateWorkplaceAccommodationInput,
-    measureId: string,
-    implementationDueAt: string | null,
-    effectivenessReviewAt: string | null,
-  ): void {
-    if (input.createDefaultDeadlines !== false && implementationDueAt) {
-      this.deadlines.create({
-        caseId: input.caseId,
-        processId: measureId,
-        processType: "custom",
-        deadlineType: "workflow_step",
-        title: "Umsetzung Arbeitsplatzgestaltung prüfen",
-        confidentialTitle: `Arbeitsplatzgestaltung: ${input.title.trim()}`,
-        description:
-          "Automatische Wiedervorlage aus der fallaktenbezogenen Arbeitsplatzgestaltung.",
-        dueAt: implementationDueAt,
-        legalBasis: input.legalBasis?.trim() || "§ 164 Abs. 4 SGB IX",
-        sourceEvent: "case_measure_workplace_accommodation_created",
-        severity: input.riskLevel === "kritisch" ? "critical" : "important",
-        calculationMode: "workflow",
-        isLegalDeadline: false,
-        warningThresholdHours: 72,
-        criticalThresholdHours: 24,
-      });
-    }
-
-    if (input.createDefaultDeadlines !== false && effectivenessReviewAt) {
-      this.deadlines.create({
-        caseId: input.caseId,
-        processId: measureId,
-        processType: "custom",
-        deadlineType: "follow_up",
-        title: "Wirksamkeit Arbeitsplatzgestaltung prüfen",
-        confidentialTitle: `Wirksamkeitsprüfung: ${input.title.trim()}`,
-        description:
-          "Wiedervorlage zur Prüfung, ob die vereinbarte Arbeitsplatzgestaltung wirksam ist.",
-        dueAt: effectivenessReviewAt,
-        legalBasis: input.legalBasis?.trim() || "§ 164 Abs. 4 SGB IX",
-        sourceEvent:
-          "case_measure_workplace_accommodation_effectiveness_review",
-        severity: "important",
-        calculationMode: "workflow",
-        isLegalDeadline: false,
-        warningThresholdHours: 168,
-        criticalThresholdHours: 48,
-      });
-    }
   }
 
   update(
@@ -369,6 +341,7 @@ export class WorkplaceAccommodationService {
         id,
       );
 
+    this.syncDeadlines(this.load(id));
     this.event(
       id,
       "updated",

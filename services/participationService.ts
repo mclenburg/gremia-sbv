@@ -5,7 +5,7 @@ import { DeadlineService } from "./deadlineService.js";
 import { PersonalDataAuditLogService } from "./auditLogService.js";
 import { CaseMeasureService } from "./caseMeasureService.js";
 import type { CreateParticipationInput, ParticipationDashboardSummary, ParticipationRecord, ParticipationStatus, ParticipationWarning, UpdateParticipationInput } from "../src/domain/models/participation.model.js";
-import { ParticipationRow, nowIso, toIso, addDaysIso, participationStatusToMeasureStatus, mapRecord, evaluateParticipationWarnings } from './participationSupport.js';
+import { ParticipationRow, nowIso, toIso, participationStatusToMeasureStatus, mapRecord, evaluateParticipationWarnings, participationProcessDeadlines, participationSuspensionDueAt } from './participationSupport.js';
 export { evaluateParticipationWarnings } from './participationSupport.js';
 import { ensureParticipationSchema } from './participationSchema.js';
 export class ParticipationService {
@@ -97,6 +97,10 @@ export class ParticipationService {
       undefined,
       "SBV-Beteiligungsmaßnahme Detail anzeigen",
     );
+    return this.find(id);
+  }
+
+  private find(id: string): ParticipationRecord | undefined {
     const row = this.database
       .prepare<ParticipationRow>(
         `
@@ -114,6 +118,28 @@ export class ParticipationService {
       )
       .get(id);
     return row ? mapRecord(row) : undefined;
+  }
+
+  private load(id: string): ParticipationRecord {
+    const record = this.find(id);
+    if (!record) throw new Error(`SBV-Beteiligungsmaßnahme nicht gefunden: ${id}`);
+    return record;
+  }
+
+  private syncDeadlines(record: ParticipationRecord): void {
+    this.deadlines.syncProcessDeadlines(
+      { processType: "custom", processId: record.id, caseId: record.caseId },
+      participationProcessDeadlines(record),
+    );
+  }
+
+  /** Legt für offene Beteiligungen aus dem Bestand die vorgangsgeführten Fristen an bzw. gleicht sie ab. */
+  reconcileDeadlines(): void {
+    const ids = this.database
+      .prepare<{ measure_id: string }>("SELECT measure_id FROM case_measure_participation WHERE participation_status NOT IN ('abgeschlossen', 'pflichtverstoss_dokumentiert')")
+      .all()
+      .map((row) => row.measure_id);
+    for (const id of ids) this.syncDeadlines(this.load(id));
   }
 
   create(input: CreateParticipationInput): ParticipationRecord {
@@ -181,26 +207,7 @@ export class ParticipationService {
       input.title,
     );
 
-    if (input.createDefaultDeadlines !== false && input.statementDueAt) {
-      this.deadlines.create({
-        caseId: input.caseId,
-        processId: measure.id,
-        processType: "custom",
-        deadlineType: "workflow_step",
-        title: "SBV-Stellungnahmefrist prüfen",
-        confidentialTitle: `SBV-Beteiligung: ${input.title.trim()}`,
-        description:
-          "Automatische Wiedervorlage aus der fallaktenbezogenen SBV-Beteiligungsmaßnahme.",
-        dueAt: new Date(input.statementDueAt).toISOString(),
-        legalBasis: "§ 178 Abs. 2 Satz 1 SGB IX",
-        sourceEvent: "case_measure_participation_created",
-        severity: input.riskLevel === "kritisch" ? "critical" : "important",
-        calculationMode: "workflow",
-        isLegalDeadline: false,
-        warningThresholdHours: 48,
-        criticalThresholdHours: 24,
-      });
-    }
+    this.syncDeadlines(this.load(measure.id));
 
     this.audit(
       "create",
@@ -227,7 +234,7 @@ export class ParticipationService {
       input.suspensionDueAt !== undefined
         ? input.suspensionDueAt
         : !existing.suspensionDueAt && suspensionRequestedAt
-          ? addDaysIso(new Date(suspensionRequestedAt).toISOString(), 7)
+          ? participationSuspensionDueAt(suspensionRequestedAt)
           : existing.suspensionDueAt;
     const nextStatus =
       input.status ??
@@ -309,7 +316,7 @@ export class ParticipationService {
         id,
       );
 
-    this.scheduleSuspensionFollowUp(id, input, existing, suspensionDueAt);
+    this.syncDeadlines(this.load(id));
 
     this.event(
       id,
@@ -356,32 +363,6 @@ export class ParticipationService {
         "pflichtverstoss_dokumentiert",
       ].includes(nextStatus),
     });
-  }
-
-  private scheduleSuspensionFollowUp(
-    id: string, input: UpdateParticipationInput, existing: ParticipationRecord,
-    suspensionDueAt: string | undefined,
-  ): void {
-    if (input.suspensionRequestedAt && suspensionDueAt) {
-      this.deadlines.create({
-        caseId: existing.caseId,
-        processId: id,
-        processType: "custom",
-        deadlineType: "workflow_step",
-        title: "Nachholung SBV-Beteiligung nachhalten",
-        confidentialTitle: `Aussetzungsverlangen: ${existing.title}`,
-        description:
-          "Wiedervorlage aus der fallaktenbezogenen SBV-Beteiligungsmaßnahme nach Aussetzungsverlangen.",
-        dueAt: suspensionDueAt,
-        legalBasis: "§ 178 Abs. 2 Satz 2 SGB IX",
-        sourceEvent: "case_measure_participation_suspension_requested",
-        severity: "critical",
-        calculationMode: "workflow",
-        isLegalDeadline: false,
-        warningThresholdHours: 48,
-        criticalThresholdHours: 24,
-      });
-    }
   }
 
   warnings(id: string): ParticipationWarning[] {

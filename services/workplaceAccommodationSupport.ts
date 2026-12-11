@@ -1,3 +1,4 @@
+import type { ProcessDeadlineSpec } from "../src/domain/models/deadline.model.js";
 import type { CreateWorkplaceAccommodationInput, UpdateWorkplaceAccommodationInput, WorkplaceAccommodationRecord, WorkplaceAccommodationStatus, WorkplaceAccommodationWarning } from "../src/domain/models/workplace-accommodation.model.js";
 export interface WorkplaceAccommodationRow {
   id: string; case_id: string; title: string; accommodation_status: WorkplaceAccommodationRecord['status'] | null;
@@ -159,5 +160,43 @@ export function workplaceFundingUpdateValues(input: UpdateWorkplaceAccommodation
     input.fundingCarrier !== undefined ? input.fundingCarrier.trim() || null : (current.fundingCarrier ?? null), input.fundingAppliedAt !== undefined ? toIso(input.fundingAppliedAt) : (current.fundingAppliedAt ?? null),
     input.fundingDocumentsStatus !== undefined ? input.fundingDocumentsStatus.trim() || null : (current.fundingDocumentsStatus ?? null), input.fundingQuestions !== undefined ? input.fundingQuestions.trim() || null : (current.fundingQuestions ?? null),
     input.fundingDecision !== undefined ? input.fundingDecision.trim() || null : (current.fundingDecision ?? null), input.fundingAmount !== undefined ? input.fundingAmount : (current.fundingAmount ?? null), input.orderedAt !== undefined ? toIso(input.orderedAt) : (current.orderedAt ?? null),
+  ];
+}
+
+const IMPLEMENTATION_FINISHED = ["umgesetzt", "nicht_umgesetzt", "nicht_mehr_erforderlich"];
+
+/** Wiedervorlagen, die eine Arbeitsplatzgestaltung im Fristencenter führt. */
+export function workplaceAccommodationProcessDeadlines(record: WorkplaceAccommodationRecord): ProcessDeadlineSpec[] {
+  const closed = record.status === "abgeschlossen";
+  return [
+    {
+      // Schlüssel aus dem bisherigen Anlagepfad; bestehende Wiedervorlagen werden dadurch weitergeführt.
+      sourceEvent: "case_measure_workplace_accommodation_created",
+      dueAt: record.implementationDueAt,
+      completed: closed || IMPLEMENTATION_FINISHED.includes(record.implementationStatus),
+      title: "Umsetzung Arbeitsplatzgestaltung prüfen",
+      confidentialTitle: `Arbeitsplatzgestaltung: ${record.title}`,
+      description: "Wiedervorlage aus der fallaktenbezogenen Arbeitsplatzgestaltung.",
+      legalBasis: record.legalBasis || "§ 164 Abs. 4 SGB IX",
+      severity: record.riskLevel === "kritisch" ? "critical" : "important",
+      deadlineType: "workflow_step",
+      isLegalDeadline: false,
+      warningThresholdHours: 72,
+      criticalThresholdHours: 24,
+    },
+    {
+      sourceEvent: "case_measure_workplace_accommodation_effectiveness_review",
+      dueAt: record.effectivenessReviewAt,
+      completed: closed,
+      title: "Wirksamkeit Arbeitsplatzgestaltung prüfen",
+      confidentialTitle: `Wirksamkeitsprüfung: ${record.title}`,
+      description: "Wiedervorlage zur Prüfung, ob die vereinbarte Arbeitsplatzgestaltung wirksam ist.",
+      legalBasis: record.legalBasis || "§ 164 Abs. 4 SGB IX",
+      severity: "important",
+      deadlineType: "follow_up",
+      isLegalDeadline: false,
+      warningThresholdHours: 168,
+      criticalThresholdHours: 48,
+    },
   ];
 }

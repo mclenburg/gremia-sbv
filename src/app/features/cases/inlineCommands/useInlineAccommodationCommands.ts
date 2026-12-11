@@ -23,7 +23,6 @@ export function useInlineAccommodationCommands(runtime: InlineCommandRuntime) {
         legalBasis: "§ 164 Abs. 4 SGB IX",
         implementationDueAt: inlineWorkplaceAccommodationDraft.implementationDueAt ? fromDateTimeLocalValue(inlineWorkplaceAccommodationDraft.implementationDueAt) : undefined,
         nextStep: inlineWorkplaceAccommodationDraft.nextStep.trim() || "Arbeitsplatzgestaltung nach § 164 Abs. 4 SGB IX in der Fallakte weiter prüfen.",
-        createDefaultDeadlines: Boolean(inlineWorkplaceAccommodationDraft.implementationDueAt),
       },
       linkLabel,
       accessibleLabel: `Arbeitsplatzanpassung öffnen: ${inlineWorkplaceAccommodationDraft.title.trim()}`,

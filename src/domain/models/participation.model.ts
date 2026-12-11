@@ -78,7 +78,6 @@ export interface CreateParticipationInput {
   violationSummary?: string;
   sbvPosition?: string;
   nextStep?: string;
-  createDefaultDeadlines?: boolean;
   createdFrom?: "manual" | "inline_command";
   requiresFollowUp?: boolean;
 }

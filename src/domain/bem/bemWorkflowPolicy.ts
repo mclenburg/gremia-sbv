@@ -1,3 +1,4 @@
+import type { ProcessDeadlineSpec } from '../models/deadline.model.js';
 import type { BemProcessRecord, BemStatus, BemStepDefinition, BemWarning } from '../models/bem.model.js';
 
 export const BEM_STEPS: BemStepDefinition[] = [
@@ -52,6 +53,38 @@ export function defaultBemResponseDueAt(offeredAt: string, days = 14): string {
 
 export function isOpenBemStatus(status: BemStatus): boolean {
   return status !== 'abgeschlossen' && status !== 'abgelehnt' && status !== 'abgebrochen';
+}
+
+/** Wiedervorlagen, die ein BEM-Verfahren im Fristencenter führt. */
+export function bemProcessDeadlines(process: BemProcessRecord): ProcessDeadlineSpec[] {
+  const finished = !isOpenBemStatus(process.status);
+  return [
+    {
+      // Schlüssel aus dem bisherigen Anlagepfad; bestehende Wiedervorlagen werden dadurch weitergeführt.
+      sourceEvent: 'bem_process_created',
+      dueAt: process.responseDueAt,
+      completed: finished || process.employeeResponse !== 'offen',
+      title: 'BEM-Reaktion nachhalten',
+      confidentialTitle: 'BEM: Reaktion nachhalten',
+      description: 'Wiedervorlage aus dem BEM-Verfahren: Rückmeldung der beschäftigten Person zum BEM-Angebot klären.',
+      legalBasis: '§ 167 Abs. 2 SGB IX',
+      severity: 'important',
+      deadlineType: 'follow_up',
+      isLegalDeadline: false,
+    },
+    {
+      sourceEvent: 'bem.next_review',
+      dueAt: process.nextReviewAt,
+      completed: finished,
+      title: 'BEM: Wirksamkeit der Maßnahmen prüfen',
+      confidentialTitle: 'BEM: Wiedervorlage',
+      description: 'Wiedervorlage aus dem BEM-Verfahren: vereinbarte Maßnahmen und ihre Wirksamkeit prüfen.',
+      legalBasis: '§ 167 Abs. 2 SGB IX',
+      severity: 'normal',
+      deadlineType: 'follow_up',
+      isLegalDeadline: false,
+    },
+  ];
 }
 
 export function isDoneBemStatus(status: BemStatus): boolean {

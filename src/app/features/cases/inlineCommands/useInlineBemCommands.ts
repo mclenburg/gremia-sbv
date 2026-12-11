@@ -19,7 +19,6 @@ export function useInlineBemCommands(runtime: InlineCommandRuntime) {
         triggerType: inlineBemDraft.triggerType,
         triggerDescription: inlineBemDraft.triggerDescription.trim() || undefined,
         responseDueAt: inlineBemDraft.responseDueAt ? fromDateTimeLocalValue(inlineBemDraft.responseDueAt) : undefined,
-        createDefaultDeadlines: Boolean(inlineBemDraft.responseDueAt),
       },
       linkLabel,
       accessibleLabel: `BEM-Vorgang öffnen: ${inlineBemDraft.title.trim()}`,

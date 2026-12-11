@@ -1,6 +1,6 @@
 import type { ApplicationServices } from './applicationServices.js';
 
-type ReconcilingServices = Pick<ApplicationServices, 'termination' | 'equalization' | 'prevention'>;
+type ReconcilingServices = Pick<ApplicationServices, 'termination' | 'equalization' | 'prevention' | 'bem' | 'participation' | 'workplaceAccommodation'>;
 
 /**
  * Gleicht nach dem Entsperren die von Fachvorgängen geführten Fristen mit dem Fristencenter ab
@@ -12,6 +12,9 @@ export function reconcileProcessDeadlines(services: ReconcilingServices, log: Pi
     ['termination', () => services.termination().reconcileDeadlines()],
     ['equalization', () => services.equalization().reconcileDeadlines()],
     ['prevention', () => services.prevention().reconcileDeadlines()],
+    ['bem', () => services.bem().reconcileDeadlines()],
+    ['participation', () => services.participation().reconcileDeadlines()],
+    ['workplaceAccommodation', () => services.workplaceAccommodation().reconcileDeadlines()],
   ];
   for (const [module, run] of steps) {
     try {

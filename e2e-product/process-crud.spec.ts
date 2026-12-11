@@ -12,7 +12,7 @@ test.beforeAll(async ({ productPage }) => {
 });
 
 test('BEM anlegen, aktualisieren, Warnungen und Dashboard', async ({ productPage, runtimeErrors }) => {
-  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.bem.create({ caseId: linkedCaseId, title: 'BEM E2E', triggerType: 'sechs_wochen_au', createDefaultDeadlines: false }), { linkedCaseId: caseId });
+  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.bem.create({ caseId: linkedCaseId, title: 'BEM E2E', triggerType: 'sechs_wochen_au' }), { linkedCaseId: caseId });
   const updated = await productPage.evaluate(async ({ id }) => window.gremiaSbv.bem.update(id, { status: 'massnahmen_in_klaerung', result: 'Zwischenstand' }), { id: row.id });
   expect(updated.result).toBe('Zwischenstand');
   expect(await productPage.evaluate(async ({ id }) => window.gremiaSbv.bem.warnings(id), { id: row.id })).toBeTruthy();
@@ -21,7 +21,7 @@ test('BEM anlegen, aktualisieren, Warnungen und Dashboard', async ({ productPage
 });
 
 test('Prävention anlegen und aktualisieren', async ({ productPage, runtimeErrors }) => {
-  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.prevention.create({ caseId: linkedCaseId, difficultyType: 'gesundheitlich_arbeitsplatzbezogen', riskType: 'arbeitsplatzverlust', hazardDescription: 'E2E Gefahr', createDefaultDeadlines: false }), { linkedCaseId: caseId });
+  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.prevention.create({ caseId: linkedCaseId, difficultyType: 'gesundheitlich_arbeitsplatzbezogen', riskType: 'arbeitsplatzverlust', hazardDescription: 'E2E Gefahr' }), { linkedCaseId: caseId });
   const updated = await productPage.evaluate(async ({ id }) => window.gremiaSbv.prevention.update(id, { status: 'angefordert', employerRequestSummary: 'Abhilfe verlangt' }), { id: row.id });
   expect(updated.employerRequestSummary).toBe('Abhilfe verlangt');
   expect(await productPage.evaluate(async ({ id }) => window.gremiaSbv.prevention.warnings(id), { id: row.id })).toBeTruthy();
@@ -29,7 +29,7 @@ test('Prävention anlegen und aktualisieren', async ({ productPage, runtimeError
 });
 
 test('SBV-Beteiligung anlegen, aktualisieren und Dashboard prüfen', async ({ productPage, runtimeErrors }) => {
-  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.participation.create({ caseId: linkedCaseId, title: 'Versetzung E2E', measureType: 'versetzung', informationComplete: false, createDefaultDeadlines: false }), { linkedCaseId: caseId });
+  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.participation.create({ caseId: linkedCaseId, title: 'Versetzung E2E', measureType: 'versetzung', informationComplete: false }), { linkedCaseId: caseId });
   const updated = await productPage.evaluate(async ({ id }) => window.gremiaSbv.participation.update(id, { status: 'anhoerung_laeuft', sbvPosition: 'Ablehnung' }), { id: row.id });
   expect(updated.sbvPosition).toBe('Ablehnung');
   expect((await productPage.evaluate(async () => window.gremiaSbv.participation.dashboard())).open).toBeGreaterThanOrEqual(1);
@@ -37,7 +37,7 @@ test('SBV-Beteiligung anlegen, aktualisieren und Dashboard prüfen', async ({ pr
 });
 
 test('Arbeitsplatzgestaltung anlegen und aktualisieren', async ({ productPage, runtimeErrors }) => {
-  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.workplaceAccommodation.create({ caseId: linkedCaseId, title: 'Homeoffice E2E', category: 'arbeitsort', requestedAdjustment: '100 Prozent Homeoffice', legalBasis: '§ 164 Abs. 4 SGB IX', createDefaultDeadlines: false }), { linkedCaseId: caseId });
+  const row = await productPage.evaluate(async ({ linkedCaseId }) => window.gremiaSbv.workplaceAccommodation.create({ caseId: linkedCaseId, title: 'Homeoffice E2E', category: 'arbeitsort', requestedAdjustment: '100 Prozent Homeoffice', legalBasis: '§ 164 Abs. 4 SGB IX' }), { linkedCaseId: caseId });
   const updated = await productPage.evaluate(async ({ id }) => window.gremiaSbv.workplaceAccommodation.update(id, { status: 'angefragt', employerResponseStatus: 'offen' }), { id: row.id });
   expect(updated.status).toBe('angefragt');
   await assertNoRuntimeErrors(runtimeErrors);

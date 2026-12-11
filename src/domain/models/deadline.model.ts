@@ -180,6 +180,8 @@ export interface ProcessDeadlineSpec {
   severity: DeadlineSeverity;
   deadlineType: DeadlineType;
   isLegalDeadline: boolean;
+  warningThresholdHours?: number;
+  criticalThresholdHours?: number;
 }
 
 export interface ProcessDeadlineOwner {

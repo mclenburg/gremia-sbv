@@ -29,7 +29,6 @@ export function useInlineParticipationCommands(runtime: InlineCommandRuntime) {
         statementDueAt: inlineParticipationDraft.statementDueAt ? fromDateTimeLocalValue(inlineParticipationDraft.statementDueAt) : undefined,
         violationSummary: inlineParticipationDraft.employerMeasure.trim() || undefined,
         nextStep: inlineParticipationDraft.nextStep.trim() || "Beteiligung nach § 178 Abs. 2 SGB IX in der Fallakte weiter prüfen.",
-        createDefaultDeadlines: Boolean(inlineParticipationDraft.statementDueAt),
       },
       linkLabel,
       accessibleLabel: `SBV-Beteiligung öffnen: ${inlineParticipationDraft.title.trim()}`,

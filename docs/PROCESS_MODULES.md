@@ -28,7 +28,7 @@ Maßnahmen sind konkrete Arbeitsschritte oder Vereinbarungen innerhalb einer Fal
 
 ## Vorgangsgeführte Fristen
 
-Fristen, die sich aus dem Stand eines Vorgangs ergeben, beschreibt die Domänenschicht als Soll-Zustand (`ProcessDeadlineSpec`), zum Beispiel `terminationProcessDeadlines`, `equalizationProcessDeadlines` und `preventionProcessDeadlines`. Der jeweilige Service übergibt diesen Soll-Zustand nach jedem Anlegen und Ändern in derselben Transaktion an `DeadlineService.syncProcessDeadlines`. Der Abgleich ist idempotent und erkennt eine Frist an Vorgangstyp, Vorgangs-ID und `sourceEvent`:
+Fristen, die sich aus dem Stand eines Vorgangs ergeben, beschreibt die Domänenschicht als Soll-Zustand (`ProcessDeadlineSpec`), zum Beispiel `terminationProcessDeadlines`, `equalizationProcessDeadlines`, `preventionProcessDeadlines`, `bemProcessDeadlines`, `participationProcessDeadlines` und `workplaceAccommodationProcessDeadlines`. Der jeweilige Service übergibt diesen Soll-Zustand nach jedem Anlegen und Ändern in derselben Transaktion an `DeadlineService.syncProcessDeadlines`. Der Abgleich ist idempotent und erkennt eine Frist an Vorgangstyp, Vorgangs-ID und `sourceEvent`:
 
 - Eine fehlende Frist wird angelegt (`calculationMode = workflow`, nicht frei bearbeitbar).
 - Eine geänderte Fälligkeit wird nachgezogen.

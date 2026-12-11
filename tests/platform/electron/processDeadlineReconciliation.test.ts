@@ -39,9 +39,12 @@ describe('Fristabgleich nach dem Entsperren', () => {
       termination: service('termination', true),
       equalization: service('equalization'),
       prevention: service('prevention'),
+      bem: service('bem'),
+      participation: service('participation'),
+      workplaceAccommodation: service('workplaceAccommodation'),
     } as never, log);
 
-    expect(calls).toEqual(['termination', 'equalization', 'prevention']);
+    expect(calls).toEqual(['termination', 'equalization', 'prevention', 'bem', 'participation', 'workplaceAccommodation']);
     expect(log.warn).toHaveBeenCalledWith('Gremia.SBV process deadline reconciliation failed (module=termination)', 'TypeError');
     expect(JSON.stringify(log.warn.mock.calls)).not.toContain('Mustermann');
   });

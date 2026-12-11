@@ -92,7 +92,6 @@ export interface CreateBemProcessInput {
   completionReason?: string;
   confidentialNotes?: string;
   contactIds?: string[];
-  createDefaultDeadlines?: boolean;
 }
 
 export interface UpdateBemProcessInput {
