@@ -2,9 +2,15 @@ import { DatabaseUnitOfWork } from './databaseUnitOfWork.js';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseAdapter } from './databaseService.js';
 import { PersonalDataAuditLogService } from './auditLogService.js';
-import type { CreateDeadlineInput, DeadlineDashboardItem, DeadlineListFilters, DeadlineRecord, ProcessDeadlineOwner, ProcessDeadlineSpec, UpdateDeadlineInput } from '../src/domain/models/deadline.model.js';
+import type { CreateDeadlineInput, DeadlineDashboardItem, DeadlineStatus, DeadlineListFilters, DeadlineRecord, ProcessDeadlineOwner, ProcessDeadlineSpec, UpdateDeadlineInput } from '../src/domain/models/deadline.model.js';
 import { DASHBOARD_HOURS_BEFORE_DUE, DeadlineRow, nowIso, subtractHours, mapDeadline, normalizeStatus, getHoursRemaining, getDashboardState, getActionHint, validateCaseBinding } from './deadlineSupport.js';
 export { getHoursRemaining, getDashboardState, getActionHint } from './deadlineSupport.js';
+
+/** Gespeicherte Statuswerte je fachlichem Status, einschließlich deutscher Altwerte (siehe normalizeStatus). */
+function storedStatusValues(status: DeadlineStatus): string[] {
+  const legacy: Partial<Record<DeadlineStatus, string>> = { open: 'offen', done: 'erledigt', overdue: 'ueberfaellig' };
+  return legacy[status] ? [status, legacy[status]] : [status];
+}
 
 export class DeadlineService {
   constructor(private readonly database: DatabaseAdapter) {}
@@ -70,18 +76,23 @@ export class DeadlineService {
 
   list(filters: DeadlineListFilters = {}): DeadlineRecord[] {
     this.personalDataAudit('read', undefined, filters.caseId, 'Fristenliste anzeigen', { hasCaseFilter: Boolean(filters.caseId), dashboardOnly: Boolean(filters.dashboardOnly) });
-    const rows = this.database.prepare<DeadlineRow>(`SELECT * FROM deadlines ORDER BY due_at ASC`).all();
-    let deadlines = rows.map(mapDeadline).map((d: DeadlineRecord) => ({ ...d, status: normalizeStatus(d.status) }));
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+    const addIn = (column: string, values: readonly string[]) => {
+      conditions.push(`${column} IN (${values.map(() => '?').join(', ')})`);
+      params.push(...values);
+    };
+    if (filters.status?.length) addIn('status', filters.status.flatMap(storedStatusValues));
+    if (filters.processType?.length) addIn("COALESCE(process_type, 'case')", filters.processType);
+    if (filters.caseId) { conditions.push('case_id = ?'); params.push(filters.caseId); }
+    if (filters.measureId) { conditions.push('measure_id = ?'); params.push(filters.measureId); }
+    if (filters.from) { conditions.push('due_at >= ?'); params.push(filters.from); }
+    if (filters.to) { conditions.push('due_at <= ?'); params.push(filters.to); }
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
 
-    if (filters.status?.length) deadlines = deadlines.filter((d: DeadlineRecord) => filters.status!.includes(d.status));
-    if (filters.processType?.length) deadlines = deadlines.filter((d: DeadlineRecord) => filters.processType!.includes(d.processType));
-    if (filters.caseId) deadlines = deadlines.filter((d: DeadlineRecord) => d.caseId === filters.caseId);
-    if (filters.measureId) deadlines = deadlines.filter((d: DeadlineRecord) => d.measureId === filters.measureId);
-    if (filters.from) deadlines = deadlines.filter((d: DeadlineRecord) => d.dueAt >= filters.from!);
-    if (filters.to) deadlines = deadlines.filter((d: DeadlineRecord) => d.dueAt <= filters.to!);
-    if (filters.dashboardOnly) deadlines = deadlines.filter((d: DeadlineRecord) => getDashboardState(d) !== 'hidden');
-
-    return deadlines;
+    const deadlines = this.database.prepare<DeadlineRow>(`SELECT * FROM deadlines ${where} ORDER BY due_at ASC`).all(...params)
+      .map((row) => ({ ...mapDeadline(row), status: normalizeStatus(row.status ?? undefined) }));
+    return filters.dashboardOnly ? deadlines.filter((d) => getDashboardState(d) !== 'hidden') : deadlines;
   }
 
   listDashboard(referenceDate = new Date()): DeadlineDashboardItem[] {
