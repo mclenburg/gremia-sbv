@@ -3,10 +3,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BackupService, CURRENT_BACKUP_SCRYPT_PARAMS, LEGACY_BACKUP_SCRYPT_PARAMS, safePublicBackupError, type BackupFileOperations } from '../../../services/backupService';
 import { gunzipBackupPayload, MAX_BACKUP_ENVELOPE_BYTES } from '../../../services/backupPayloadDecompression';
 import { atomicWriteFileSync } from '../../../services/secureFileOperations';
+
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
 
 const PASSPHRASE = 'SehrSichereBackupPassphrase!2026';
 

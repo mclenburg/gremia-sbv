@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DatabaseAdapter } from '../../../services/databaseService';
 import { TransferInstanceIdentityService } from '../../../services/transferInstanceIdentityService';
 import { sealVacationV5Transport, openVacationV5Transport } from '../../../services/vacationV5Transport';
 import { sealVacationV5ReturnTransport, openVacationV5ReturnTransport } from '../../../services/vacationV5ReturnTransport';
+
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
 
 function identity() {
   const raw = new DatabaseSync(':memory:');

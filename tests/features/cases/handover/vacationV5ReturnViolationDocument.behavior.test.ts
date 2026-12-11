@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DatabaseAdapter } from '../../../../services/databaseService';
 import { TransferInstanceIdentityService } from '../../../../services/transferInstanceIdentityService';
 import { TransferRecipientProfileService } from '../../../../services/transferRecipientProfileService';
@@ -11,6 +11,9 @@ import { DocumentContainerService } from '../../../../services/documentContainer
 import { VacationV5FileService } from '../../../../services/vacationV5FileService';
 import { VacationV5ReturnFileService } from '../../../../services/vacationV5ReturnFileService';
 import { listVacationV5ImportedItemChanges } from '../../../../services/vacationV5ImportedItemChanges';
+
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../../helpers/fastScrypt')).fastScryptCrypto());
 
 const capabilities = { protocolVersion: 1 as const, readFormats: [1, 2, 3, 4, 5], writeFormats: [2, 4, 5],
   features: ['manual_capability_exchange', 'vacation_scope_v5', 'return_scope_v5'], buildVersion: '0.9.9', revision: 1,

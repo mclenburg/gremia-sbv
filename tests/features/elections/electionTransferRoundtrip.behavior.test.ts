@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DatabaseAdapter } from '../../../services/databaseService';
 import { ElectionExecutionService } from '../../../services/electionExecutionService';
 import { SbvElectionService } from '../../../services/sbvElectionService';
@@ -8,6 +8,9 @@ import { ElectionTransferService } from '../../../services/electionTransferServi
 import { ElectionTransferCryptoAdapter } from '../../../services/electionTransferCryptoAdapter';
 import { sha256Canonical } from '../../../services/electionTransferPolicy';
 import { TransferInstanceIdentityService } from '../../../services/transferInstanceIdentityService';
+
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
 
 class SqliteAdapter implements DatabaseAdapter {
   constructor(private readonly db: DatabaseSync) {}

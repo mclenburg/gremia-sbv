@@ -8,6 +8,9 @@ import { atomicWriteFileSync } from '../../../services/secureFileOperations';
 import { decryptReportArchive } from '../../../services/reports/reportArchiveCrypto';
 import { ApplicationError } from '../../../src/domain/models/application-error.model';
 
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
+
 const PASSWORD = 'SehrSicheresPasswort!2026';
 const NEXT_PASSWORD = 'NochSichereresPasswort!2026';
 const LEGACY_TEST_SCRYPT_PARAMS = { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } as const;

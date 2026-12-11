@@ -2,11 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseAdapter } from '../../../../services/databaseService';
 import { CaseHandoverService } from '../../../../services/caseHandoverService';
 import { encryptCaseHandoverPayloadV2 } from '../../../../services/caseHandoverCrypto';
 import { CASE_HANDOVER_FORMAT, CASE_HANDOVER_VERSION } from '../../../../services/caseHandoverPolicy';
+
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../../helpers/fastScrypt')).fastScryptCrypto());
 
 class SqliteAdapter implements DatabaseAdapter {
   constructor(private readonly database: DatabaseSync) {}

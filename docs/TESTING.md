@@ -31,3 +31,13 @@ Jeder Eintrag benennt:
 ## Releasevertrag
 
 `build:verify` prüft Matrix und Gruppierung vor Lint, Coverage und Compile. `test:coverage` und damit der Releaseweg führen weiterhin die vollständige Testsuite aus; die Gruppen dienen der schnelleren lokalen Steuerung und ersetzen den Gesamtlauf nicht.
+
+## Schlüsselableitung in Verhaltenstests
+
+Tresor, Sicherung und Übergabe leiten Schlüssel produktiv mit scrypt (N = 131072, 128 MiB) ab. Eine Ableitung dauert damit rund eine Sekunde. Testdateien, die Tresor-, Sicherungs- oder Übergabeverhalten prüfen und nicht die KDF-Stärke, binden deshalb `tests/helpers/fastScrypt.ts` ein:
+
+```ts
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
+```
+
+Der Ersatz ist echtes, deterministisches scrypt mit geringen Kosten. Die ursprünglichen Parameter fließen in das Salz ein, ungültige Parameter gehen unverändert an Node. Die Kryptografie-Unit-Tests (`targetBoundTransferCrypto`, `caseHandoverCrypto*`, `electionTransferCrypto`, Legacy-Kompatibilität) und `securityHardening` laufen weiterhin mit den produktiven Parametern; `securityHardening` sichert zusätzlich ab, dass der Passwortprüfwert mit genau diesen Parametern abgeleitet wird.

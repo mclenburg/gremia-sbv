@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { createHash, scryptSync } from 'node:crypto';
 import path from 'node:path';
 import {
   CURRENT_SCRYPT_PARAMS,
   LEGACY_SCRYPT_PARAMS,
+  derivePasswordVerifier,
   formatVaultOpenError,
   needsKdfUpgrade,
   safeDestroyBuffer,
@@ -24,6 +26,13 @@ describe('security hardening behavior', () => {
 
     expect(sensitiveMaterial).toEqual(Buffer.alloc(sensitiveMaterial.length));
     expect(sharedView).toEqual(Buffer.alloc(sharedView.length));
+  });
+
+  it('leitet den Passwortprüfwert mit den produktiven scrypt-Parametern ab', async () => {
+    const salt = '00112233445566778899aabbccddeeff';
+    const expectedKey = scryptSync('gremia-sbv-auth-v3:Korrektes-Passwort-2026', Buffer.from(salt, 'hex'), 32, CURRENT_SCRYPT_PARAMS);
+    const expected = createHash('sha256').update('gremia-sbv-auth-v3').update(':').update(expectedKey).digest('hex');
+    await expect(derivePasswordVerifier('Korrektes-Passwort-2026', salt, CURRENT_SCRYPT_PARAMS)).resolves.toBe(expected);
   });
 
   it('uses stronger scrypt work factors for current stores and identifies legacy parameters', () => {

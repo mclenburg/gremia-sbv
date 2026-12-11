@@ -5,6 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { SecurityService } from '../../../services/securityService.js';
 import { PersonalDataAuditLogService } from '../../../services/auditLogService.js';
 
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
+
 const PASSWORD = 'AuditTestPasswort!2026';
 
 describe('Audit-Anker im echten Tresor', () => {

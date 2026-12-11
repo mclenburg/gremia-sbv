@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseAdapter } from '../../../../services/databaseService';
 import { CaseHandoverService } from '../../../../services/caseHandoverService';
 import { MigrationService } from '../../../../services/migrationService';
 import { TransferInstanceIdentityService } from '../../../../services/transferInstanceIdentityService';
 import { openTestDatabase } from '../../../helpers/openTestDatabase';
+
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../../helpers/fastScrypt')).fastScryptCrypto());
 
 let source: DatabaseAdapter;
 let target: DatabaseAdapter;

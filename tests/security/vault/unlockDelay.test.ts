@@ -4,6 +4,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SecurityService } from '../../../services/securityService';
 
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
+
 type VaultDatabaseOpener = {
   openAndInitializeVaultDatabase(databaseKey: Buffer): Promise<void>;
 };

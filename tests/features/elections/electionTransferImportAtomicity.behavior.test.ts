@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DatabaseAdapter } from '../../../services/databaseService';
 import { ElectionTransferImportService } from '../../../services/electionTransferImportService';
 import { ElectionTransferCryptoAdapter } from '../../../services/electionTransferCryptoAdapter';
 import { createCompleteElectionTransferPayload } from '../../helpers/electionTransferFixture';
+
+// Prüft Übergabe-, Sicherungs- bzw. Tresorverhalten, nicht die KDF-Stärke (siehe tests/helpers/fastScrypt.ts).
+vi.mock('node:crypto', async () => (await import('../../helpers/fastScrypt')).fastScryptCrypto());
 
 class TransactionDb implements DatabaseAdapter {
   commands: string[] = [];
